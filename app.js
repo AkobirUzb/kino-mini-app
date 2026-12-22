@@ -18,10 +18,8 @@ async function loadMovies() {
 
 function filter(category, button) {
   current = category;
-
   document.querySelectorAll(".categories button")
     .forEach(b => b.classList.remove("active"));
-
   button.classList.add("active");
   render();
 }
@@ -36,7 +34,10 @@ function render() {
 
   document.getElementById("movies").innerHTML = list.map(f => `
     <div class="movie" onclick="openMovie('${f.command}')">
-      <div class="poster">${f.title}</div>
+      <img class="poster"
+        src="${f.poster || ''}"
+        alt="${f.title}"
+        onerror="this.style.display='none'">
       <div class="info">
         <div class="name">${f.title}</div>
         <div class="command">${f.command}</div>
