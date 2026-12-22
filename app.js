@@ -1,36 +1,27 @@
 
-const films = [
-  ["Terminator","/terminator","Action"],
-  ["Fantastic Four","/f4","Marvel"],
-  ["Thunderbolts","/thunderbolts","Marvel"],
-  ["Transformers","/transformers","Action"],
-  ["TV Series","/tvseries","Other"],
-  ["Ant-Man","/antman","Marvel"],
-  ["Hulk","/hulk","Marvel"],
-  ["Ghost Rider","/ghost_rider","Marvel"],
-  ["Spider-Man","/spiderman","Marvel"],
-  ["TOP Movies","/top","Other"],
-  ["Jim Carrey","/jim_carrey","Comedy"],
-  ["Mission: Impossible","/mission_impossible","Action"],
-  ["Fast & Furious","/forsaj","Action"],
-  ["Home Alone","/homealone","Comedy"],
-  ["Zamonlar osha","/zamonlarosha","Other"],
-  ["Avengers","/qasoskorlar","Marvel"],
-  ["Taxi","/taxi","Comedy"],
-  ["Thor","/thor","Marvel"],
-  ["Captain America","/ca","Marvel"],
-  ["Iron Man","/ironman","Marvel"],
-  ["Guardians of the Galaxy","/gog","Marvel"],
-  ["Dune 3","/dyuna3","Other"],
-  ["Avengers 5","/qasoskorlar5","Marvel"]
-];
-
+let films = [];
 let current = "all";
+
+async function loadMovies() {
+  try {
+    const response = await fetch("movies.json");
+    if (!response.ok) throw new Error("Database error");
+
+    const data = await response.json();
+    films = data.movies || [];
+    render();
+  } catch (error) {
+    document.getElementById("movies").innerHTML =
+      "<p>Kinolarni yuklashda xatolik yuz berdi.</p>";
+  }
+}
 
 function filter(category, button) {
   current = category;
+
   document.querySelectorAll(".categories button")
     .forEach(b => b.classList.remove("active"));
+
   button.classList.add("active");
   render();
 }
@@ -39,16 +30,16 @@ function render() {
   const query = document.getElementById("search").value.toLowerCase();
 
   const list = films.filter(f =>
-    (current === "all" || f[2] === current) &&
-    f[0].toLowerCase().includes(query)
+    (current === "all" || f.category === current) &&
+    f.title.toLowerCase().includes(query)
   );
 
   document.getElementById("movies").innerHTML = list.map(f => `
-    <div class="movie" onclick="openMovie('${f[1]}')">
-      <div class="poster">${f[0]}</div>
+    <div class="movie" onclick="openMovie('${f.command}')">
+      <div class="poster">${f.title}</div>
       <div class="info">
-        <div class="name">${f[0]}</div>
-        <div class="command">${f[1]}</div>
+        <div class="name">${f.title}</div>
+        <div class="command">${f.command}</div>
       </div>
     </div>
   `).join("");
@@ -61,4 +52,4 @@ function openMovie(command) {
   alert("Telegram bot hali ulanmagan: " + command);
 }
 
-render();
+loadMovies();
