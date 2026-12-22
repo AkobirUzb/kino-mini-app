@@ -1,3 +1,28 @@
+
 {
-  "movies": []
+  "movies": [
+    {"title":"Terminator","command":"/terminator","category":"Action"},
+    {"title":"Fantastic Four","command":"/f4","category":"Marvel"},
+    {"title":"Thunderbolts","command":"/thunderbolts","category":"Marvel"},
+    {"title":"Transformers","command":"/transformers","category":"Action"},
+    {"title":"TV Series","command":"/tvseries","category":"Other"},
+    {"title":"Ant-Man","command":"/antman","category":"Marvel"},
+    {"title":"Hulk","command":"/hulk","category":"Marvel"},
+    {"title":"Ghost Rider","command":"/ghost_rider","category":"Marvel"},
+    {"title":"Spider-Man","command":"/spiderman","category":"Marvel"},
+    {"title":"TOP Movies","command":"/top","category":"Other"},
+    {"title":"Jim Carrey","command":"/jim_carrey","category":"Comedy"},
+    {"title":"Mission: Impossible","command":"/mission_impossible","category":"Action"},
+    {"title":"Fast & Furious","command":"/forsaj","category":"Action"},
+    {"title":"Home Alone","command":"/homealone","category":"Comedy"},
+    {"title":"Zamonlar osha","command":"/zamonlarosha","category":"Other"},
+    {"title":"Avengers","command":"/qasoskorlar","category":"Marvel"},
+    {"title":"Taxi","command":"/taxi","category":"Comedy"},
+    {"title":"Thor","command":"/thor","category":"Marvel"},
+    {"title":"Captain America","command":"/ca","category":"Marvel"},
+    {"title":"Iron Man","command":"/ironman","category":"Marvel"},
+    {"title":"Guardians of the Galaxy","command":"/gog","category":"Marvel"},
+    {"title":"Dune 3","command":"/dyuna3","category":"Other"},
+    {"title":"Avengers 5","command":"/qasoskorlar5","category":"Marvel"}
+  ]
 }
