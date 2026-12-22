@@ -1,1 +1,161 @@
 
+
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KINO — Movie Catalog</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#101318;color:#fff;
+ font-family:Arial,sans-serif;
+}
+header{
+ padding:20px 18px 12px;
+ display:flex;justify-content:space-between;
+ align-items:center;
+}
+.logo{font-size:27px;font-weight:900;letter-spacing:2px}
+.logo span{color:#39a9ff}
+.subtitle{color:#89919e;font-size:12px;margin-top:5px}
+.search{padding:10px 18px}
+input{
+ width:100%;padding:14px 16px;
+ border:1px solid #303640;border-radius:13px;
+ background:#1c222b;color:white;font-size:15px;
+ outline:none;
+}
+.categories{
+ display:flex;gap:9px;overflow-x:auto;
+ padding:8px 18px 18px;
+}
+.categories button{
+ white-space:nowrap;border:0;border-radius:20px;
+ padding:10px 16px;background:#252c36;color:#fff;
+}
+.categories button.active{background:#229ed9}
+h2{font-size:19px;margin:8px 18px 15px}
+.grid{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+ gap:14px;padding:0 16px 30px;
+}
+.movie{
+ background:#1c222b;border-radius:13px;
+ overflow:hidden;cursor:pointer;
+ border:1px solid #292f39;
+}
+.poster{
+ height:190px;display:flex;align-items:center;
+ justify-content:center;text-align:center;
+ padding:12px;font-size:21px;font-weight:bold;
+ background:linear-gradient(145deg,#243e63,#121722);
+}
+.movie:nth-child(3n) .poster{
+ background:linear-gradient(145deg,#642b37,#171522)
+}
+.movie:nth-child(3n+1) .poster{
+ background:linear-gradient(145deg,#22534e,#141923)
+}
+.movie:nth-child(3n+2) .poster{
+ background:linear-gradient(145deg,#55402b,#171923)
+}
+.info{padding:11px}
+.name{font-size:14px;font-weight:bold}
+.command{font-size:11px;color:#8995a5;margin-top:6px}
+.empty{display:none;text-align:center;color:#9299a5;padding:30px}
+footer{text-align:center;color:#697381;font-size:12px;padding:20px}
+</style>
+</head>
+<body>
+
+<header>
+ <div>
+  <div class="logo">🎬 KINO<span>.</span></div>
+  <div class="subtitle">Your movie collection</div>
+ </div>
+ <div>🍿</div>
+</header>
+
+<div class="search">
+ <input id="search" placeholder="🔍 Kino nomini qidiring..." oninput="render()">
+</div>
+
+<div class="categories" id="categories">
+ <button class="active" onclick="filter('all',this)">Barchasi</button>
+ <button onclick="filter('Marvel',this)">Marvel</button>
+ <button onclick="filter('Action',this)">Action</button>
+ <button onclick="filter('Comedy',this)">Comedy</button>
+ <button onclick="filter('Other',this)">Boshqalar</button>
+</div>
+
+<h2 id="heading">Barcha kinolar</h2>
+<div class="grid" id="movies"></div>
+<div class="empty" id="empty">Kino topilmadi 😕</div>
+
+<footer>KINO MINI APP • 2026</footer>
+
+<script>
+const films=[
+["Terminator","/terminator","Action"],
+["Fantastic Four","/f4","Marvel"],
+["Thunderbolts","/thunderbolts","Marvel"],
+["Transformers","/transformers","Action"],
+["TV Series","/tvseries","Other"],
+["Ant-Man","/antman","Marvel"],
+["Hulk","/hulk","Marvel"],
+["Ghost Rider","/ghost_rider","Marvel"],
+["Spider-Man","/spiderman","Marvel"],
+["TOP Movies","/top","Other"],
+["Jim Carrey","/jim_carrey","Comedy"],
+["Mission: Impossible","/mission_impossible","Action"],
+["Fast & Furious","/forsaj","Action"],
+["Home Alone","/homealone","Comedy"],
+["Zamonlar osha","/zamonlarosha","Other"],
+["Avengers","/qasoskorlar","Marvel"],
+["Taxi","/taxi","Comedy"],
+["Thor","/thor","Marvel"],
+["Captain America","/ca","Marvel"],
+["Iron Man","/ironman","Marvel"],
+["Guardians of the Galaxy","/gog","Marvel"],
+["Dune 3","/dyuna3","Other"],
+["Avengers 5","/qasoskorlar5","Marvel"]
+];
+
+let current="all";
+
+function filter(category,button){
+ current=category;
+ document.querySelectorAll(".categories button")
+ .forEach(b=>b.classList.remove("active"));
+ button.classList.add("active");
+ render();
+}
+
+function render(){
+ const query=document.getElementById("search").value.toLowerCase();
+ const list=films.filter(f=>
+ (current==="all"||f[2]===current)&&
+ f[0].toLowerCase().includes(query)
+ );
+ document.getElementById("movies").innerHTML=list.map(f=>`
+ <div class="movie" onclick="openMovie('${f[1]}')">
+  <div class="poster">${f[0]}</div>
+  <div class="info">
+   <div class="name">${f[0]}</div>
+   <div class="command">${f[1]}</div>
+  </div>
+ </div>`).join("");
+ document.getElementById("empty").style.display=
+ list.length?"none":"block";
+}
+
+function openMovie(command){
+ alert("Telegram bot hali ulanmagan. Keyingi bosqichda ulaymiz: "+command);
+}
+
+render();
+</script>
+</body>
+</html>
