@@ -167,7 +167,14 @@ function addMovieTiles(){
         material.map?.dispose();material.map=texture;material.needsUpdate=true;
       },undefined,err=>console.warn("Poster yuklanmadi:",movie.title,err));
     }
-    mesh.position.copy(position);mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),normal);
+    mesh.position.copy(position);
+    // Poster yuzasi sfera normaliga qaraydi, yuqori qirrasi esa global shimol tomonga yo'naladi.
+    const posterUp=new THREE.Vector3(0,1,0);
+    if(Math.abs(normal.dot(posterUp))>0.98)posterUp.set(0,0,1);
+    const posterX=new THREE.Vector3().crossVectors(posterUp,normal).normalize();
+    const posterY=new THREE.Vector3().crossVectors(normal,posterX).normalize();
+    const posterBasis=new THREE.Matrix4().makeBasis(posterX,posterY,normal);
+    mesh.quaternion.setFromRotationMatrix(posterBasis);
     mesh.userData.movie=movie;mesh.userData.normal=normal.clone();globe.add(mesh);movieMeshes.push(mesh);
   });
 }
