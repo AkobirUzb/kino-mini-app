@@ -229,8 +229,8 @@ function animate(){
   if(moonOrbit&&cosmicClock){const t=cosmicClock.getElapsedTime();moonOrbit.rotation.y=t*.055;moonOrbit.rotation.x=.38+Math.sin(t*.12)*.035;}
   renderer.render(scene,camera);
 }
-function openMovie(movie){selectedMesh=movie;favoriteButton.textContent=favorites.some(x=>x.id===movie.id)?"♥ Sevimlilardan olib tashlash":"♡ Sevimlilarga qo‘shish";favoriteButton.disabled=!window.Telegram?.WebApp?.initData;detailTitle.textContent=movie.title;detailCategory.textContent=movie.category||"KINO";detailDescription.textContent=(movie.description||"").trim()||"Bu kino haqida tavsif hozircha qo‘shilmagan.";detailMeta.textContent=movie.release_year?String(movie.release_year):"";watchButton.disabled=!movie.command;watchButton.textContent=movie.command?`${movie.command} · TOMOSHA QILISH`:"TOMOSHA QILISH";detailBackdrop.classList.add("open")}
-watchButton.addEventListener("click",()=>{if(!selectedMesh?.command)return;const botUrl="https://t.me/qasoskorlar_5bot";const tg=window.Telegram?.WebApp;if(tg?.openTelegramLink){tg.openTelegramLink(botUrl)}else if(tg?.openLink){tg.openLink(botUrl)}else{window.open(botUrl,"_blank")}});
+function openMovie(movie){selectedMesh=movie;favoriteButton.textContent=favorites.some(x=>x.id===movie.id)?"♥ Sevimlilardan olib tashlash":"♡ Sevimlilarga qo‘shish";favoriteButton.disabled=!window.Telegram?.WebApp?.initData;detailTitle.textContent=movie.title;detailCategory.textContent=movie.category||"KINO";detailDescription.textContent=(movie.description||"").trim()||"Bu kino haqida tavsif hozircha qo‘shilmagan.";detailMeta.textContent=movie.release_year?String(movie.release_year):"";watchButton.href=movie.command?"https://t.me/qasoskorlar_5bot":"#";watchButton.setAttribute("aria-disabled",String(!movie.command));watchButton.tabIndex=movie.command?0:-1;watchButton.classList.toggle("disabled",!movie.command);watchButton.textContent=movie.command?`${movie.command} · TOMOSHA QILISH`:"TOMOSHA QILISH";detailBackdrop.classList.add("open")}
+
 favoriteButton.addEventListener("click",async()=>{
   if(!selectedMesh?.id||!window.Telegram?.WebApp?.initData)return;
   const exists=favorites.some(x=>x.id===selectedMesh.id);
