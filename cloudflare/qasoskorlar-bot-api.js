@@ -41,6 +41,17 @@ export default {
     const origin = request.headers.get("Origin") || "";
     const headers = cors(origin);
     const url = new URL(request.url);
+    if (url.pathname === "/setup-helper" && request.method === "GET") {
+      if (!env.HELPER_BOT_TOKEN || !env.HELPER_WEBHOOK_SECRET || url.searchParams.get("key") !== env.HELPER_WEBHOOK_SECRET)
+        return new Response("Unauthorized", { status: 401 });
+      const webhookUrl = new URL("/helper-webhook", request.url).toString();
+      const setup = await fetch("https://api.telegram.org/bot" + env.HELPER_BOT_TOKEN + "/setWebhook", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: webhookUrl, secret_token: env.HELPER_WEBHOOK_SECRET, allowed_updates: ["message"] })
+      });
+      const result = await setup.json();
+      return Response.json(result, { status: setup.ok ? 200 : 502 });
+    }
     if (url.pathname === "/helper-webhook" && request.method === "POST") {
       if (!env.HELPER_WEBHOOK_SECRET || request.headers.get("X-Telegram-Bot-Api-Secret-Token") !== env.HELPER_WEBHOOK_SECRET)
         return new Response("Unauthorized", { status: 401 });
