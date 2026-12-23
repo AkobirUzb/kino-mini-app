@@ -104,7 +104,7 @@ function addCosmicBackdrop(){
 
 function init3D(){
   scene=new THREE.Scene();scene.background=new THREE.Color("#101a35");
-  camera=new THREE.PerspectiveCamera(innerWidth<700?60:42,innerWidth/innerHeight,.1,140);if(innerWidth<700)targetZoom=13;camera.position.set(0,0,targetZoom);
+  camera=new THREE.PerspectiveCamera(innerWidth<700?60:42,innerWidth/innerHeight,.1,140);if(innerWidth<700)targetZoom=5.8;camera.position.set(0,0,targetZoom);
   renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:"high-performance"});
   renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;stage.appendChild(renderer.domElement);
   scene.add(new THREE.AmbientLight(0x9eb8df,1.4));
@@ -168,7 +168,7 @@ function onPointerMove(e){
   if(pointers.size>=2){
     const pts=[...pointers.values()].slice(0,2);
     const distance=Math.hypot(pts[1].x-pts[0].x,pts[1].y-pts[0].y);
-    if(pinchStart>0)targetZoom=THREE.MathUtils.clamp(pinchZoom-(distance-pinchStart)*.04,innerWidth<700?7:5,innerWidth<700?26:18);
+    if(pinchStart>0)targetZoom=THREE.MathUtils.clamp(pinchZoom-(distance-pinchStart)*.04,innerWidth<700?4.62:4.62,innerWidth<700?30:24);
     return;
   }
   const dx=e.clientX-previous.x,dy=e.clientY-previous.y;
@@ -184,7 +184,7 @@ function onPointerUp(e){
   if(pointers.size<2)pinchStart=0;
   if(wasSingle&&e.pointerType==="mouse"&&Math.abs(cameraVelocityX)+Math.abs(cameraVelocityY)<.001)pickMovie(e);
 }
-function onWheel(e){e.preventDefault();targetZoom=THREE.MathUtils.clamp(targetZoom+e.deltaY*.008,innerWidth<700?7:5,innerWidth<700?26:18)}
+function onWheel(e){e.preventDefault();targetZoom=THREE.MathUtils.clamp(targetZoom+e.deltaY*.008,innerWidth<700?4.62:4.62,innerWidth<700?30:24)}
 function pickMovie(e){
   const rect=renderer.domElement.getBoundingClientRect();pointerNdc.x=((e.clientX-rect.left)/rect.width)*2-1;pointerNdc.y=-((e.clientY-rect.top)/rect.height)*2+1;
   raycaster.setFromCamera(pointerNdc,camera);const hits=raycaster.intersectObjects(movieMeshes,false);
@@ -216,7 +216,7 @@ document.querySelector("#closeDetail").addEventListener("click",closeMovie);
 document.querySelector("#backButton").addEventListener("click",closeMovie);
 detailBackdrop.addEventListener("click",e=>{if(e.target===detailBackdrop)closeMovie()});
 window.addEventListener("keydown",e=>{if(e.key==="Escape"){closeMenu();closeMovie()}});
-window.addEventListener("resize",()=>{if(!renderer)return;camera.aspect=innerWidth/innerHeight;camera.fov=innerWidth<700?60:42;camera.updateProjectionMatrix();if(innerWidth<700)targetZoom=Math.min(targetZoom,13);renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.6))});
+window.addEventListener("resize",()=>{if(!renderer)return;camera.aspect=innerWidth/innerHeight;camera.fov=innerWidth<700?60:42;camera.updateProjectionMatrix();if(innerWidth<700)targetZoom=Math.min(targetZoom,5.8);renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.6))});
 
 async function start(){
   try{
