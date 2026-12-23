@@ -134,7 +134,18 @@ function addMovieTiles(){
     const y=1-2*(i+.5)/Math.max(count,1),radius=Math.sqrt(1-y*y),theta=i*Math.PI*(3-Math.sqrt(5));
     const normal=new THREE.Vector3(Math.cos(theta)*radius,y,Math.sin(theta)*radius);
     const position=normal.clone().multiplyScalar(4.49);
-    const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1.08,.68),new THREE.MeshBasicMaterial({map:makePosterTexture(movie,i),side:THREE.DoubleSide,transparent:true}));
+    const material=new THREE.MeshBasicMaterial({map:makePosterTexture(movie,i),side:THREE.DoubleSide,transparent:true});
+    const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1.08,.68),material);
+    if(movie.poster_url){
+      const loader=new THREE.TextureLoader();loader.setCrossOrigin("anonymous");
+      loader.load(movie.poster_url,texture=>{
+        texture.colorSpace=THREE.SRGBColorSpace;
+        const crop=movie.crop_settings||{};const zoom=THREE.MathUtils.clamp(Number(crop.zoom)||1,1,3);
+        texture.repeat.set(1/zoom,1/zoom);
+        texture.offset.set((1-1/zoom)*(0.5+(Number(crop.x)||0)/200),(1-1/zoom)*(0.5+(Number(crop.y)||0)/200));
+        material.map?.dispose();material.map=texture;material.needsUpdate=true;
+      },undefined,err=>console.warn("Poster yuklanmadi:",movie.title,err));
+    }
     mesh.position.copy(position);mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),normal);
     mesh.userData.movie=movie;mesh.userData.normal=normal.clone();globe.add(mesh);movieMeshes.push(mesh);
   });
@@ -150,7 +161,7 @@ function onPointerMove(e){
   if(e.pointerId===pointer){
     const dx=e.clientX-lastX,dy=e.clientY-lastY;
     if(!document.body.classList.contains("menu-open")&&!detailBackdrop.classList.contains("open")){
-      cameraVelocityX=dx*.0042;cameraVelocityY=dy*.0034;cameraYaw+=cameraVelocityX;cameraPitch=THREE.MathUtils.clamp(cameraPitch+cameraVelocityY,-.95,.95);
+      cameraVelocityX=-dx*.0042;cameraVelocityY=dy*.0034;cameraYaw+=cameraVelocityX;cameraPitch=THREE.MathUtils.clamp(cameraPitch+cameraVelocityY,-.95,.95);
     }
     lastX=e.clientX;lastY=e.clientY;
   }else if(pinchDistance){
@@ -207,8 +218,17 @@ window.addEventListener("resize",()=>{if(!renderer)return;camera.aspect=innerWid
 
 async function start(){
   try{
-    const response=await fetch("./movies.json",{cache:"no-store"});if(!response.ok)throw new Error("movies.json yuklanmadi");
-    const data=await response.json();movies=Array.isArray(data.movies)?data.movies:[];
+    let loadedFromApi=false;
+    try{
+      const response=await fetch("https://kino-shari-admin-api.akobir-orolov2010.workers.dev/movies",{cache:"no-store"});
+      if(!response.ok)throw new Error("D1 API javob bermadi");
+      const data=await response.json();movies=Array.isArray(data.movies)?data.movies:[];loadedFromApi=true;
+    }catch(apiError){
+      console.warn("D1 yuklanmadi, movies.json fallback:",apiError);
+      const response=await fetch("./movies.json",{cache:"no-store"});if(!response.ok)throw new Error("D1 API ham, movies.json ham yuklanmadi");
+      const data=await response.json();movies=Array.isArray(data.movies)?data.movies:[];
+    }
+    console.info(loadedFromApi?"Kinolar D1 bazadan yuklandi":"Kinolar movies.json faylidan yuklandi");
     renderCategories();init3D();
   }catch(error){stage.innerHTML='<div style="position:absolute;inset:0;display:grid;place-items:center;padding:30px;text-align:center;color:#fff">Kinolar ro‘yxatini yuklab bo‘lmadi.<br>movies.json faylini tekshiring.</div>';console.error(error)}
 }
