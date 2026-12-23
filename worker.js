@@ -73,7 +73,8 @@ async function ensureUser(request, env) {
     .bind(String(user.id), user.first_name || "", user.last_name || "", user.username || "", user.photo_url || "").run();
   return user;
 }
-\nasync function requireAdmin(request, env) {
+
+async function requireAdmin(request, env) {
   const token = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
   if (!token) return false;
   const tokenHash = await sha256(token);
