@@ -230,7 +230,7 @@ function animate(){
   renderer.render(scene,camera);
 }
 function openMovie(movie){selectedMesh=movie;favoriteButton.textContent=favorites.some(x=>x.id===movie.id)?"♥ Sevimlilardan olib tashlash":"♡ Sevimlilarga qo‘shish";favoriteButton.disabled=!window.Telegram?.WebApp?.initData;detailTitle.textContent=movie.title;detailCategory.textContent=movie.category||"KINO";detailDescription.textContent=(movie.description||"").trim()||"Bu kino haqida tavsif hozircha qo‘shilmagan.";detailMeta.textContent=movie.release_year?String(movie.release_year):"";watchButton.disabled=!movie.command;watchButton.textContent=movie.command?`${movie.command} · TOMOSHA QILISH`:"TOMOSHA QILISH";detailBackdrop.classList.add("open")}
-watchButton.addEventListener("click",()=>{if(!selectedMesh?.command)return;const botUrl="https://t.me/qasoskorlar_5bot";const link=document.createElement("a");link.href=botUrl;link.target="_blank";link.rel="noopener";link.style.display="none";document.body.appendChild(link);link.click();link.remove();});
+watchButton.addEventListener("click",()=>{if(!selectedMesh?.command)return;const botUrl="https://t.me/qasoskorlar_5bot";const tg=window.Telegram?.WebApp;if(tg?.openTelegramLink){tg.openTelegramLink(botUrl)}else if(tg?.openLink){tg.openLink(botUrl)}else{window.open(botUrl,"_blank")}});
 favoriteButton.addEventListener("click",async()=>{
   if(!selectedMesh?.id||!window.Telegram?.WebApp?.initData)return;
   const exists=favorites.some(x=>x.id===selectedMesh.id);
