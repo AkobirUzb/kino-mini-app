@@ -131,12 +131,12 @@ function addAtmosphere(parent,radius,color,opacity=.22){
   parent.add(glow);
 }
 function addCosmicBackdrop(){
-  const system=new THREE.Group();system.position.set(-34,18,-48);system.scale.setScalar(1.9);scene.add(system);
-  const sun=new THREE.Mesh(new THREE.SphereGeometry(1.55,64,48),new THREE.MeshBasicMaterial({color:0xffc36c}));
+  const system=new THREE.Group();system.position.set(-27,14,-38);system.scale.setScalar(2.8);scene.add(system);
+  const sun=new THREE.Mesh(new THREE.SphereGeometry(2.4,64,48),new THREE.MeshBasicMaterial({color:0xffc36c}));
   system.add(sun);
   const sunGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:makeGlowTexture("rgba(255,224,165,.95)","rgba(255,115,35,0)"),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
-  sunGlow.scale.set(15,15,1);system.add(sunGlow);
-  const sunCorona=new THREE.Mesh(new THREE.SphereGeometry(2.1,48,32),new THREE.MeshBasicMaterial({color:0xff9d45,transparent:true,opacity:.11,side:THREE.BackSide,blending:THREE.AdditiveBlending,depthWrite:false}));system.add(sunCorona);
+  sunGlow.scale.set(23,23,1);system.add(sunGlow);
+  const sunCorona=new THREE.Mesh(new THREE.SphereGeometry(3.2,48,32),new THREE.MeshBasicMaterial({color:0xff9d45,transparent:true,opacity:.11,side:THREE.BackSide,blending:THREE.AdditiveBlending,depthWrite:false}));system.add(sunCorona);
   const specs=[
     [2.8,.20,0x9b9993,"#77736d","#c8c2b5",0],
     [4.0,.34,0xd2a36c,"#b78a56","#e9c48d",0],
