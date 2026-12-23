@@ -12,8 +12,17 @@ const detailDescription = document.querySelector("#detailDescription");
 const detailMeta = document.querySelector("#detailMeta");
 const watchButton = document.querySelector("#watchButton");
 const hint = document.querySelector("#hint");
+const profileButton = document.querySelector("#profileButton");
+const profilePanel = document.querySelector("#profilePanel");
+const profileName = document.querySelector("#profileName");
+const profileUsername = document.querySelector("#profileUsername");
+const profileAvatar = document.querySelector("#profileAvatar");
+const favoriteList = document.querySelector("#favoriteList");
+const favoriteButton = document.querySelector("#favoriteButton");
 
 let movies = [];
+let currentUser = null;
+let favorites = [];
 let activeCategory = "Barchasi";
 let scene, camera, renderer, globe, starField, moonOrbit, cosmicClock;
 let pointers = new Map(), lastX = 0, lastY = 0, velocityX = 0, velocityY = 0, pinchStart = 0, pinchZoom = 0;
@@ -204,8 +213,47 @@ function animate(){
   if(moonOrbit&&cosmicClock){const t=cosmicClock.getElapsedTime();moonOrbit.rotation.y=t*.055;moonOrbit.rotation.x=.38+Math.sin(t*.12)*.035;}
   renderer.render(scene,camera);
 }
-function openMovie(movie){selectedMesh=movie;detailTitle.textContent=movie.title;detailCategory.textContent=movie.category||"KINO";detailDescription.textContent=(movie.description||"").trim()||"Bu kino haqida tavsif hozircha qo‘shilmagan.";detailMeta.textContent=movie.release_year?String(movie.release_year):"";watchButton.disabled=!movie.command;detailBackdrop.classList.add("open")}
+function openMovie(movie){selectedMesh=movie;favoriteButton.textContent=favorites.some(x=>x.id===movie.id)?"♥ Sevimlilardan olib tashlash":"♡ Sevimlilarga qo‘shish";favoriteButton.disabled=!window.Telegram?.WebApp?.initData;detailTitle.textContent=movie.title;detailCategory.textContent=movie.category||"KINO";detailDescription.textContent=(movie.description||"").trim()||"Bu kino haqida tavsif hozircha qo‘shilmagan.";detailMeta.textContent=movie.release_year?String(movie.release_year):"";watchButton.disabled=!movie.command;detailBackdrop.classList.add("open")}
 watchButton.addEventListener("click",()=>{if(!selectedMesh?.command)return;const url="https://t.me/qasoskorlar_5bot?text="+encodeURIComponent(selectedMesh.command);if(window.Telegram?.WebApp?.openTelegramLink)window.Telegram.WebApp.openTelegramLink(url);else window.open(url,"_blank","noopener")});
+favoriteButton.addEventListener("click",async()=>{
+  if(!selectedMesh?.id||!window.Telegram?.WebApp?.initData)return;
+  const exists=favorites.some(x=>x.id===selectedMesh.id);
+  try{
+    const response=await fetch("https://kino-shari-admin-api.akobir-orolov2010.workers.dev/me/favorites"+(exists?"/"+selectedMesh.id:""),{
+      method:exists?"DELETE":"POST",
+      headers:{"Content-Type":"application/json","X-Telegram-Init-Data":window.Telegram.WebApp.initData},
+      body:exists?undefined:JSON.stringify({movie_id:selectedMesh.id})
+    });
+    const data=await response.json();if(!response.ok)throw new Error(data.error||"Saqlashda xatolik");
+    await loadProfile();
+    favoriteButton.textContent=favorites.some(x=>x.id===selectedMesh.id)?"♥ Sevimlilardan olib tashlash":"♡ Sevimlilarga qo‘shish";
+  }catch(error){alert(error.message)}
+});
+async function loadProfile(){
+  const initData=window.Telegram?.WebApp?.initData||"";
+  if(!initData){profileName.textContent="Telegram ichida oching";profileUsername.textContent="Profil uchun bot orqali kirish kerak.";favoriteList.innerHTML="";return}
+  try{
+    const response=await fetch("https://kino-shari-admin-api.akobir-orolov2010.workers.dev/me",{headers:{"X-Telegram-Init-Data":initData},cache:"no-store"});
+    const data=await response.json();if(!response.ok)throw new Error(data.error||"Profil yuklanmadi");
+    currentUser=data.user;favorites=data.favorites||[];
+    profileName.textContent=[currentUser.first_name,currentUser.last_name].filter(Boolean).join(" ")||"Telegram foydalanuvchisi";
+    profileUsername.textContent=currentUser.username?"@"+currentUser.username:"Telegram profili";
+    profileAvatar.innerHTML="";
+    if(currentUser.photo_url){const img=document.createElement("img");img.src=currentUser.photo_url;img.alt="";profileAvatar.appendChild(img)}else profileAvatar.textContent=(currentUser.first_name||"K").slice(0,1).toUpperCase();
+    renderFavorites();
+  }catch(error){profileName.textContent="Profil yuklanmadi";profileUsername.textContent=error.message}
+}
+function renderFavorites(){
+  favoriteList.innerHTML="";
+  if(!favorites.length){favoriteList.textContent="Hozircha sevimli kinolar yo‘q.";return}
+  favorites.forEach(movie=>{
+    const item=document.createElement("button");item.className="favorite-item";
+    const title=document.createElement("span");title.textContent=movie.title;
+    const remove=document.createElement("span");remove.textContent="♥";remove.setAttribute("aria-hidden","true");
+    item.append(title,remove);item.addEventListener("click",()=>{closeMenu();openMovie(movie)});favoriteList.appendChild(item);
+  });
+}
+profileButton.addEventListener("click",()=>{profilePanel.hidden=!profilePanel.hidden;if(!profilePanel.hidden)loadProfile()});
 function closeMovie(){detailBackdrop.classList.remove("open")}
 function renderCategories(){
   categoryList.innerHTML="";
@@ -234,6 +282,8 @@ async function start(){
       const response=await fetch("./movies.json",{cache:"no-store"});if(!response.ok)throw new Error("D1 API ham, movies.json ham yuklanmadi");
       const data=await response.json();movies=Array.isArray(data.movies)?data.movies:[];
     }
+    window.Telegram?.WebApp?.ready();
+    window.Telegram?.WebApp?.expand();
     console.info(loadedFromApi?"Kinolar D1 bazadan yuklandi":"Kinolar movies.json faylidan yuklandi");
     renderCategories();init3D();
   }catch(error){stage.innerHTML='<div style="position:absolute;inset:0;display:grid;place-items:center;padding:30px;text-align:center;color:#fff">Kinolar ro‘yxatini yuklab bo‘lmadi.<br>movies.json faylini tekshiring.</div>';console.error(error)}
