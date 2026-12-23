@@ -200,7 +200,77 @@ function addCosmicBackdrop(){
   lensGlow.scale.set(6.8,6.8,1);
   blackHole.add(lensGlow);
   scene.add(blackHole);
-  cosmicBackdrop={system,orbiters,belt,meteorItems,blackHole,disk,innerDisk};
+  // Pastki qism: keng, yulduzli kosmik tumanlik pardasi.
+  const lowerNebula=new THREE.Group();
+  const lowerClouds=[
+    [-58,-23,-34,0x3159a8,58,22,.22],
+    [-12,-29,-46,0x7543a4,74,28,.2],
+    [42,-25,-38,0x276f9a,66,25,.2],
+    [82,-34,-58,0x8a477e,58,24,.16],
+    [-86,-39,-72,0x3d4f9c,62,26,.15],
+    [18,-42,-82,0x3a7c9b,82,30,.14]
+  ];
+  lowerClouds.forEach(([x,y,z,color,w,h,opacity])=>{
+    const cloud=new THREE.Sprite(new THREE.SpriteMaterial({
+      map:makeGlowTexture("rgba(255,255,255,.7)","rgba(255,255,255,0)"),
+      color,transparent:true,opacity,blending:THREE.AdditiveBlending,depthWrite:false
+    }));
+    cloud.position.set(x,y,z);cloud.scale.set(w,h,1);lowerNebula.add(cloud);
+  });
+  const lowerStars=[];
+  for(let i=0;i<850;i++){
+    const a=Math.random()*Math.PI*2,r=THREE.MathUtils.randFloat(18,105);
+    lowerStars.push(Math.cos(a)*r,-THREE.MathUtils.randFloat(19,48),Math.sin(a)*r-28);
+  }
+  const lowerStarGeo=new THREE.BufferGeometry();
+  lowerStarGeo.setAttribute("position",new THREE.Float32BufferAttribute(lowerStars,3));
+  lowerNebula.add(new THREE.Points(lowerStarGeo,new THREE.PointsMaterial({color:0xc6d9ff,size:.13,transparent:true,opacity:.8,depthWrite:false})));
+  scene.add(lowerNebula);
+
+  // Katta, original sci-fi kosmik kreyser — mashhur filmdagi kemaning nusxasi emas.
+  const ship=new THREE.Group();
+  ship.position.set(16,21,-30);
+  ship.rotation.set(-.08,.35,-.05);
+  const hullMat=new THREE.MeshStandardMaterial({color:0x8e9bad,metalness:.72,roughness:.34});
+  const darkMat=new THREE.MeshStandardMaterial({color:0x26364d,metalness:.55,roughness:.42});
+  const glowMat=new THREE.MeshBasicMaterial({color:0x74caff,transparent:true,opacity:.9,blending:THREE.AdditiveBlending});
+  const hull=new THREE.Mesh(new THREE.BoxGeometry(3.1,1.15,13.5),hullMat);
+  hull.position.z=-.4;ship.add(hull);
+  const nose=new THREE.Mesh(new THREE.ConeGeometry(1.55,5.4,4),hullMat);
+  nose.rotation.x=Math.PI/2;nose.position.z=8.8;ship.add(nose);
+  const bridge=new THREE.Mesh(new THREE.BoxGeometry(1.7,.75,3.1),darkMat);
+  bridge.position.set(0,.82,-1.1);ship.add(bridge);
+  [-1,1].forEach(side=>{
+    const wing=new THREE.Mesh(new THREE.BoxGeometry(7.2,.32,5.1),darkMat);
+    wing.position.set(side*4.6,-.15,-2.2);wing.rotation.y=side*.12;ship.add(wing);
+    const engine=new THREE.Mesh(new THREE.CylinderGeometry(.48,.62,1.7,16),darkMat);
+    engine.rotation.x=Math.PI/2;engine.position.set(side*1.05,0,-7.7);ship.add(engine);
+    const exhaust=new THREE.Mesh(new THREE.CylinderGeometry(.27,.4,1.15,16),glowMat);
+    exhaust.rotation.x=Math.PI/2;exhaust.position.set(side*1.05,0,-8.85);ship.add(exhaust);
+  });
+  const spine=new THREE.Mesh(new THREE.BoxGeometry(.42,.22,9.8),glowMat);
+  spine.position.set(0,.63,-.2);ship.add(spine);
+  ship.scale.setScalar(1.65);
+  scene.add(ship);
+
+  // Orqa fondagi uzoq galaktikalar: katta ko'rinadi, ammo oldingi obyektlardan ancha narida.
+  const farGalaxies=new THREE.Group();
+  const farSpecs=[
+    [-112,62,-178,0x8050c4,105,72,.2],
+    [8,86,-205,0x326eb8,126,82,.19],
+    [128,34,-188,0xb04d8c,112,70,.17],
+    [-44,-82,-215,0x397eaa,118,76,.16],
+    [112,-76,-232,0x7044aa,132,84,.15]
+  ];
+  farSpecs.forEach(([x,y,z,color,w,h,opacity])=>{
+    const nebula=new THREE.Sprite(new THREE.SpriteMaterial({
+      map:makeGlowTexture("rgba(255,255,255,.7)","rgba(255,255,255,0)"),
+      color,transparent:true,opacity,blending:THREE.AdditiveBlending,depthWrite:false
+    }));
+    nebula.position.set(x,y,z);nebula.scale.set(w,h,1);farGalaxies.add(nebula);
+  });
+  scene.add(farGalaxies);
+  cosmicBackdrop={system,orbiters,belt,meteorItems,blackHole,disk,innerDisk,ship,lowerNebula};
 }
 function init3D(){
   scene=new THREE.Scene();scene.background=new THREE.Color("#101a35");
@@ -322,7 +392,7 @@ function animate(){
   starField.rotation.y+=.000018;
   starField.children.forEach(layer=>{const t=cosmicClock.getElapsedTime()*layer.userData.twinkleSpeed+layer.userData.twinklePhase;layer.material.opacity=layer.userData.baseOpacity*(.82+.18*Math.sin(t));});
   if(moonOrbit&&cosmicClock){const t=cosmicClock.getElapsedTime();moonOrbit.rotation.y=t*.055;moonOrbit.rotation.x=.38+Math.sin(t*.12)*.035;}
-  if(cosmicBackdrop&&cosmicClock){const t=cosmicClock.getElapsedTime();cosmicBackdrop.orbiters.forEach((item,i)=>{item.orbit.rotation.y=t*item.speed+item.phase;item.planet.rotation.y=t*(.08+i*.006)});cosmicBackdrop.belt.rotation.y=t*.012;cosmicBackdrop.disk.rotation.z=t*.11;cosmicBackdrop.innerDisk.rotation.z=-t*.16;cosmicBackdrop.meteorItems.forEach((m,i)=>{const q=(t*m.speed+m.phase)%1;m.group.position.set(20-q*44,12-q*24,-42-q*5);m.group.rotation.z=-.48;m.group.visible=q<.82;});}
+  if(cosmicBackdrop&&cosmicClock){const t=cosmicClock.getElapsedTime();cosmicBackdrop.orbiters.forEach((item,i)=>{item.orbit.rotation.y=t*item.speed+item.phase;item.planet.rotation.y=t*(.08+i*.006)});cosmicBackdrop.belt.rotation.y=t*.012;cosmicBackdrop.disk.rotation.z=t*.11;cosmicBackdrop.innerDisk.rotation.z=-t*.16;cosmicBackdrop.ship.position.y=21+Math.sin(t*.22)*.45;cosmicBackdrop.ship.rotation.y=.35+Math.sin(t*.12)*.025;cosmicBackdrop.lowerNebula.rotation.y=Math.sin(t*.025)*.025;cosmicBackdrop.meteorItems.forEach((m,i)=>{const q=(t*m.speed+m.phase)%1;m.group.position.set(20-q*44,12-q*24,-42-q*5);m.group.rotation.z=-.48;m.group.visible=q<.82;});}
   renderer.render(scene,camera);
 }
 function openMovie(movie){
