@@ -1,56 +1,146 @@
+import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
 
-let films = [];
-let current = "all";
+const stage = document.querySelector("#stage");
+const menuButton = document.querySelector("#menuButton");
+const drawerBackdrop = document.querySelector("#drawerBackdrop");
+const categoryList = document.querySelector("#categoryList");
+const searchInput = document.querySelector("#searchInput");
+const detailBackdrop = document.querySelector("#detailBackdrop");
+const detailTitle = document.querySelector("#detailTitle");
+const detailCategory = document.querySelector("#detailCategory");
+const hint = document.querySelector("#hint");
 
-async function loadMovies() {
-  try {
-    const response = await fetch("movies.json");
-    if (!response.ok) throw new Error("Database error");
+let movies = [];
+let activeCategory = "Barchasi";
+let scene, camera, renderer, globe, starField;
+let pointer = null, lastX = 0, lastY = 0, velocityX = 0, velocityY = 0;
+let pinchDistance = 0, targetZoom = 10.8, selectedMesh = null;
+const raycaster = new THREE.Raycaster();
+const pointerNdc = new THREE.Vector2();
+const movieMeshes = [];
+const categoryNames = ["Barchasi","Marvel","Action","Comedy","Other"];
+const colors = {Marvel:"#426ca6",Action:"#a34c3c",Comedy:"#9a7541",Other:"#4d7771"};
 
-    const data = await response.json();
-    films = data.movies || [];
-    render();
-  } catch (error) {
-    document.getElementById("movies").innerHTML =
-      "<p>Kinolarni yuklashda xatolik yuz berdi.</p>";
+function makePosterTexture(movie,index){
+  const canvas=document.createElement("canvas");canvas.width=512;canvas.height=320;
+  const ctx=canvas.getContext("2d");
+  const base=colors[movie.category]||"#52627c";
+  const grad=ctx.createLinearGradient(0,0,512,320);grad.addColorStop(0,base);grad.addColorStop(1,"#0a1220");
+  ctx.fillStyle=grad;ctx.fillRect(0,0,512,320);
+  ctx.fillStyle="rgba(255,255,255,.07)";
+  for(let i=0;i<7;i++){ctx.beginPath();ctx.arc(420-i*32,35+i*18,90-i*8,0,Math.PI*2);ctx.fill()}
+  ctx.fillStyle="rgba(4,9,18,.48)";ctx.fillRect(0,205,512,115);
+  ctx.fillStyle="#fff";ctx.textAlign="center";ctx.textBaseline="middle";
+  let title=movie.title.toUpperCase();let words=title.split(" ");let lines=[],line="";
+  for(const word of words){const test=line?line+" "+word:word;if(ctx.measureText(test).width>430&&line){lines.push(line);line=word}else line=test}
+  if(line)lines.push(line);ctx.font="800 39px Arial";
+  const shown=lines.slice(0,2);shown.forEach((s,i)=>ctx.fillText(s,256,239+i*43));
+  ctx.font="600 15px Arial";ctx.fillStyle="rgba(255,255,255,.68)";ctx.fillText((movie.category||"KINO").toUpperCase(),256,292);
+  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;return texture;
+}
+
+function makeStars(){
+  const positions=[];for(let i=0;i<1100;i++){const r=THREE.MathUtils.randFloat(18,42),u=Math.random()*Math.PI*2,v=Math.acos(THREE.MathUtils.randFloatSpread(2));positions.push(r*Math.sin(v)*Math.cos(u),r*Math.cos(v),r*Math.sin(v)*Math.sin(u))}
+  const geo=new THREE.BufferGeometry();geo.setAttribute("position",new THREE.Float32BufferAttribute(positions,3));
+  const mat=new THREE.PointsMaterial({color:0x9eb9e8,size:.055,transparent:true,opacity:.62});
+  starField=new THREE.Points(geo,mat);scene.add(starField);
+}
+
+function init3D(){
+  scene=new THREE.Scene();scene.background=new THREE.Color("#070b14");
+  camera=new THREE.PerspectiveCamera(38,innerWidth/innerHeight,.1,100);camera.position.set(0,0,targetZoom);
+  renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:"high-performance"});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;stage.appendChild(renderer.domElement);
+  scene.add(new THREE.AmbientLight(0x9eb8df,1.4));
+  const key=new THREE.DirectionalLight(0xd7e8ff,2.1);key.position.set(-5,7,9);scene.add(key);
+  const rim=new THREE.PointLight(0x387bd2,26,30);rim.position.set(6,-3,-7);scene.add(rim);
+  globe=new THREE.Group();scene.add(globe);
+  const sphere=new THREE.Mesh(new THREE.SphereGeometry(4.45,64,48),new THREE.MeshStandardMaterial({color:0x0e1a2b,roughness:.78,metalness:.12,transparent:true,opacity:.93}));
+  globe.add(sphere);
+  const wire=new THREE.Mesh(new THREE.SphereGeometry(4.48,36,24),new THREE.MeshBasicMaterial({color:0x35547c,wireframe:true,transparent:true,opacity:.14}));globe.add(wire);
+  makeStars();
+  addMovieTiles();
+  renderer.domElement.addEventListener("pointerdown",onPointerDown);
+  renderer.domElement.addEventListener("pointermove",onPointerMove);
+  renderer.domElement.addEventListener("pointerup",onPointerUp);
+  renderer.domElement.addEventListener("pointercancel",onPointerUp);
+  renderer.domElement.addEventListener("wheel",onWheel,{passive:false});
+  animate();
+}
+
+function addMovieTiles(){
+  movieMeshes.forEach(m=>{globe.remove(m);m.material.map?.dispose();m.material.dispose();m.geometry.dispose()});movieMeshes.length=0;
+  const visible=movies.filter(m=>(activeCategory==="Barchasi"||m.category===activeCategory)&&m.title.toLowerCase().includes(searchInput.value.trim().toLowerCase()));
+  const count=visible.length;
+  visible.forEach((movie,i)=>{
+    const y=1-2*(i+.5)/Math.max(count,1),radius=Math.sqrt(1-y*y),theta=i*Math.PI*(3-Math.sqrt(5));
+    const normal=new THREE.Vector3(Math.cos(theta)*radius,y,Math.sin(theta)*radius);
+    const position=normal.clone().multiplyScalar(4.49);
+    const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1.08,.68),new THREE.MeshBasicMaterial({map:makePosterTexture(movie,i),side:THREE.DoubleSide,transparent:true}));
+    mesh.position.copy(position);mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),normal);
+    mesh.userData.movie=movie;mesh.userData.normal=normal.clone();globe.add(mesh);movieMeshes.push(mesh);
+  });
+}
+
+function onPointerDown(e){
+  renderer.domElement.setPointerCapture(e.pointerId);
+  if(pointer===null){pointer=e.pointerId;lastX=e.clientX;lastY=e.clientY;velocityX=velocityY=0}
+  else if(e.pointerId!==pointer){pinchDistance=Math.hypot(e.clientX-lastX,e.clientY-lastY)}
+}
+function onPointerMove(e){
+  if(pointer===null)return;
+  if(e.pointerId===pointer){
+    const dx=e.clientX-lastX,dy=e.clientY-lastY;
+    if(!document.body.classList.contains("menu-open")&&!detailBackdrop.classList.contains("open")){
+      velocityX=dx*.004;velocityY=dy*.004;globe.rotation.y+=velocityX;globe.rotation.x+=velocityY;globe.rotation.x=THREE.MathUtils.clamp(globe.rotation.x,-1.35,1.35);
+    }
+    lastX=e.clientX;lastY=e.clientY;
+  }else if(pinchDistance){
+    const d=Math.hypot(e.clientX-lastX,e.clientY-lastY);targetZoom=THREE.MathUtils.clamp(targetZoom+(pinchDistance-d)*.025,6.5,18);pinchDistance=d;
   }
 }
-
-function filter(category, button) {
-  current = category;
-  document.querySelectorAll(".categories button")
-    .forEach(b => b.classList.remove("active"));
-  button.classList.add("active");
-  render();
+function onPointerUp(e){
+  if(e.pointerId===pointer)pointer=null;
+  pinchDistance=0;
+  if(e.pointerType==="mouse"&&Math.abs(velocityX)+Math.abs(velocityY)<.001)pickMovie(e);
 }
-
-function render() {
-  const query = document.getElementById("search").value.toLowerCase();
-
-  const list = films.filter(f =>
-    (current === "all" || f.category === current) &&
-    f.title.toLowerCase().includes(query)
-  );
-
-  document.getElementById("movies").innerHTML = list.map(f => `
-    <div class="movie" onclick="openMovie('${f.command}')">
-      <img class="poster"
-        src="${f.poster || ''}"
-        alt="${f.title}"
-        onerror="this.style.display='none'">
-      <div class="info">
-        <div class="name">${f.title}</div>
-        <div class="command">${f.command}</div>
-      </div>
-    </div>
-  `).join("");
-
-  document.getElementById("empty").style.display =
-    list.length ? "none" : "block";
+function onWheel(e){e.preventDefault();targetZoom=THREE.MathUtils.clamp(targetZoom+e.deltaY*.008,6.5,18)}
+function pickMovie(e){
+  const rect=renderer.domElement.getBoundingClientRect();pointerNdc.x=((e.clientX-rect.left)/rect.width)*2-1;pointerNdc.y=-((e.clientY-rect.top)/rect.height)*2+1;
+  raycaster.setFromCamera(pointerNdc,camera);const hits=raycaster.intersectObjects(movieMeshes,false);
+  if(hits.length){const mesh=hits[0].object;const worldNormal=mesh.userData.normal.clone().applyQuaternion(globe.quaternion);if(worldNormal.dot(camera.position.clone().normalize())>-.15)openMovie(mesh.userData.movie)}
 }
-
-function openMovie(command) {
-  alert("Telegram bot hali ulanmagan: " + command);
+function animate(){
+  requestAnimationFrame(animate);
+  if(pointer===null&&!document.body.classList.contains("menu-open")&&!detailBackdrop.classList.contains("open")){
+    globe.rotation.y+=velocityX;globe.rotation.x+=velocityY;velocityX*=.965;velocityY*=.965;
+    if(Math.abs(velocityX)+Math.abs(velocityY)<.00015){velocityX*=.9;velocityY*=.9}
+  }
+  camera.position.z+=(targetZoom-camera.position.z)*.09;camera.lookAt(0,0,0);
+  starField.rotation.y+=.00012;renderer.render(scene,camera);
 }
+function openMovie(movie){selectedMesh=movie;detailTitle.textContent=movie.title;detailCategory.textContent=movie.category||"KINO";detailBackdrop.classList.add("open")}
+function closeMovie(){detailBackdrop.classList.remove("open")}
+function renderCategories(){
+  categoryList.innerHTML="";
+  categoryNames.forEach(name=>{const b=document.createElement("button");b.className="category"+(name===activeCategory?" active":"");b.textContent=name==="Barchasi"?"Barcha kinolar":name;b.addEventListener("click",()=>{activeCategory=name;renderCategories();addMovieTiles();closeMenu()});categoryList.appendChild(b)});
+}
+function openMenu(){document.body.classList.add("menu-open");menuButton.setAttribute("aria-expanded","true")}
+function closeMenu(){document.body.classList.remove("menu-open");menuButton.setAttribute("aria-expanded","false")}
+menuButton.addEventListener("click",()=>document.body.classList.contains("menu-open")?closeMenu():openMenu());
+drawerBackdrop.addEventListener("click",closeMenu);
+searchInput.addEventListener("input",addMovieTiles);
+document.querySelector("#closeDetail").addEventListener("click",closeMovie);
+document.querySelector("#backButton").addEventListener("click",closeMovie);
+detailBackdrop.addEventListener("click",e=>{if(e.target===detailBackdrop)closeMovie()});
+window.addEventListener("keydown",e=>{if(e.key==="Escape"){closeMenu();closeMovie()}});
+window.addEventListener("resize",()=>{if(!renderer)return;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2))});
 
-loadMovies();
+async function start(){
+  try{
+    const response=await fetch("./movies.json",{cache:"no-store"});if(!response.ok)throw new Error("movies.json yuklanmadi");
+    const data=await response.json();movies=Array.isArray(data.movies)?data.movies:[];
+    renderCategories();init3D();
+  }catch(error){stage.innerHTML='<div style="position:absolute;inset:0;display:grid;place-items:center;padding:30px;text-align:center;color:#fff">Kinolar ro‘yxatini yuklab bo‘lmadi.<br>movies.json faylini tekshiring.</div>';console.error(error)}
+}
+start();
