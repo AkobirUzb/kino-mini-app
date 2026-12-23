@@ -13,7 +13,7 @@ const hint = document.querySelector("#hint");
 let movies = [];
 let activeCategory = "Barchasi";
 let scene, camera, renderer, globe, starField, moonOrbit, cosmicClock;
-let pointer = null, lastX = 0, lastY = 0, velocityX = 0, velocityY = 0;
+let pointers = new Map(), lastX = 0, lastY = 0, velocityX = 0, velocityY = 0, pinchStart = 0, pinchZoom = 0;
 let cameraYaw = 0, cameraPitch = 0.08, cameraVelocityX = 0, cameraVelocityY = 0;
 let pinchDistance = 0, targetZoom = 10.8, selectedMesh = null;
 const raycaster = new THREE.Raycaster();
@@ -104,7 +104,7 @@ function addCosmicBackdrop(){
 
 function init3D(){
   scene=new THREE.Scene();scene.background=new THREE.Color("#101a35");
-  camera=new THREE.PerspectiveCamera(42,innerWidth/innerHeight,.1,140);camera.position.set(0,0,targetZoom);
+  camera=new THREE.PerspectiveCamera(innerWidth<700?60:42,innerWidth/innerHeight,.1,140);if(innerWidth<700)targetZoom=16.8;camera.position.set(0,0,targetZoom);
   renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:"high-performance"});
   renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;stage.appendChild(renderer.domElement);
   scene.add(new THREE.AmbientLight(0x9eb8df,1.4));
@@ -153,27 +153,40 @@ function addMovieTiles(){
 
 function onPointerDown(e){
   renderer.domElement.setPointerCapture(e.pointerId);
-  if(pointer===null){pointer=e.pointerId;lastX=e.clientX;lastY=e.clientY;velocityX=velocityY=0}
-  else if(e.pointerId!==pointer){pinchDistance=Math.hypot(e.clientX-lastX,e.clientY-lastY)}
-}
-function onPointerMove(e){
-  if(pointer===null)return;
-  if(e.pointerId===pointer){
-    const dx=e.clientX-lastX,dy=e.clientY-lastY;
-    if(!document.body.classList.contains("menu-open")&&!detailBackdrop.classList.contains("open")){
-      cameraVelocityX=-dx*.0042;cameraVelocityY=dy*.0034;cameraYaw+=cameraVelocityX;cameraPitch=THREE.MathUtils.clamp(cameraPitch+cameraVelocityY,-.95,.95);
-    }
-    lastX=e.clientX;lastY=e.clientY;
-  }else if(pinchDistance){
-    const d=Math.hypot(e.clientX-lastX,e.clientY-lastY);targetZoom=THREE.MathUtils.clamp(targetZoom+(pinchDistance-d)*.025,6.5,18);pinchDistance=d;
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pointers.size===1){lastX=e.clientX;lastY=e.clientY;velocityX=velocityY=0}
+  if(pointers.size===2){
+    const pts=[...pointers.values()];
+    pinchStart=Math.hypot(pts[1].x-pts[0].x,pts[1].y-pts[0].y);
+    pinchZoom=targetZoom;
   }
 }
-function onPointerUp(e){
-  if(e.pointerId===pointer)pointer=null;
-  pinchDistance=0;
-  if(e.pointerType==="mouse"&&Math.abs(cameraVelocityX)+Math.abs(cameraVelocityY)<.001)pickMovie(e);
+function onPointerMove(e){
+  if(!pointers.has(e.pointerId))return;
+  const previous=pointers.get(e.pointerId);
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pointers.size>=2){
+    const pts=[...pointers.values()].slice(0,2);
+    const distance=Math.hypot(pts[1].x-pts[0].x,pts[1].y-pts[0].y);
+    if(pinchStart>0)targetZoom=THREE.MathUtils.clamp(pinchZoom-(distance-pinchStart)*.025,innerWidth<700?14:6.5,innerWidth<700?24:18);
+    return;
+  }
+  const dx=e.clientX-previous.x,dy=e.clientY-previous.y;
+  if(!document.body.classList.contains("menu-open")&&!detailBackdrop.classList.contains("open")){
+    cameraVelocityX=dx*.0048;
+    cameraVelocityY=-dy*.0042;
+    cameraYaw+=cameraVelocityX;
+    cameraPitch=THREE.MathUtils.clamp(cameraPitch+cameraVelocityY,-1.12,1.12);
+  }
+  lastX=e.clientX;lastY=e.clientY;
 }
-function onWheel(e){e.preventDefault();targetZoom=THREE.MathUtils.clamp(targetZoom+e.deltaY*.008,6.5,18)}
+function onPointerUp(e){
+  const wasSingle=pointers.size===1;
+  pointers.delete(e.pointerId);
+  if(pointers.size<2)pinchStart=0;
+  if(wasSingle&&e.pointerType==="mouse"&&Math.abs(cameraVelocityX)+Math.abs(cameraVelocityY)<.001)pickMovie(e);
+}
+function onWheel(e){e.preventDefault();targetZoom=THREE.MathUtils.clamp(targetZoom+e.deltaY*.008,innerWidth<700?14:6.5,innerWidth<700?24:18)}
 function pickMovie(e){
   const rect=renderer.domElement.getBoundingClientRect();pointerNdc.x=((e.clientX-rect.left)/rect.width)*2-1;pointerNdc.y=-((e.clientY-rect.top)/rect.height)*2+1;
   raycaster.setFromCamera(pointerNdc,camera);const hits=raycaster.intersectObjects(movieMeshes,false);
@@ -181,7 +194,7 @@ function pickMovie(e){
 }
 function animate(){
   requestAnimationFrame(animate);
-  if(pointer===null&&!document.body.classList.contains("menu-open")&&!detailBackdrop.classList.contains("open")){
+  if(pointers.size===0&&!document.body.classList.contains("menu-open")&&!detailBackdrop.classList.contains("open")){
     cameraYaw+=cameraVelocityX;cameraPitch=THREE.MathUtils.clamp(cameraPitch+cameraVelocityY,-.95,.95);
     cameraVelocityX*=.965;cameraVelocityY*=.965;
     if(Math.abs(cameraVelocityX)+Math.abs(cameraVelocityY)<.00012){cameraVelocityX*=.9;cameraVelocityY*=.9}
@@ -214,7 +227,7 @@ document.querySelector("#closeDetail").addEventListener("click",closeMovie);
 document.querySelector("#backButton").addEventListener("click",closeMovie);
 detailBackdrop.addEventListener("click",e=>{if(e.target===detailBackdrop)closeMovie()});
 window.addEventListener("keydown",e=>{if(e.key==="Escape"){closeMenu();closeMovie()}});
-window.addEventListener("resize",()=>{if(!renderer)return;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2))});
+window.addEventListener("resize",()=>{if(!renderer)return;camera.aspect=innerWidth/innerHeight;camera.fov=innerWidth<700?60:42;camera.updateProjectionMatrix();if(innerWidth<700)targetZoom=Math.max(targetZoom,16.8);renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.6))});
 
 async function start(){
   try{
