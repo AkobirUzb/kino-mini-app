@@ -12,7 +12,7 @@ const hint = document.querySelector("#hint");
 
 let movies = [];
 let activeCategory = "Barchasi";
-let scene, camera, renderer, globe, starField;
+let scene, camera, renderer, globe, starField, moonOrbit, cosmicClock;
 let pointer = null, lastX = 0, lastY = 0, velocityX = 0, velocityY = 0;
 let pinchDistance = 0, targetZoom = 10.8, selectedMesh = null;
 const raycaster = new THREE.Raycaster();
@@ -46,6 +46,36 @@ function makeStars(){
   starField=new THREE.Points(geo,mat);scene.add(starField);
 }
 
+function makeGlowTexture(inner,outer){
+  const canvas=document.createElement("canvas");canvas.width=256;canvas.height=256;
+  const ctx=canvas.getContext("2d");
+  const g=ctx.createRadialGradient(128,128,4,128,128,126);
+  g.addColorStop(0,inner);g.addColorStop(.22,inner);g.addColorStop(1,outer);
+  ctx.fillStyle=g;ctx.fillRect(0,0,256,256);
+  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;return texture;
+}
+function addCosmicBackdrop(){
+  const nebula=new THREE.Sprite(new THREE.SpriteMaterial({map:makeGlowTexture("rgba(72,119,205,.20)","rgba(35,65,125,0)"),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
+  nebula.position.set(-13,7,-25);nebula.scale.set(23,15,1);scene.add(nebula);
+  const violet=new THREE.Sprite(new THREE.SpriteMaterial({map:makeGlowTexture("rgba(112,65,160,.13)","rgba(65,35,110,0)"),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
+  violet.position.set(15,-9,-30);violet.scale.set(25,17,1);scene.add(violet);
+  const sunGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:makeGlowTexture("rgba(255,220,150,.95)","rgba(255,130,55,0)"),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
+  sunGlow.position.set(-12,8,-27);sunGlow.scale.set(8,8,1);scene.add(sunGlow);
+  const sun=new THREE.Mesh(new THREE.SphereGeometry(1.05,32,24),new THREE.MeshBasicMaterial({color:0xffbd68}));
+  sun.position.set(-12,8,-28);scene.add(sun);
+  [{p:[13,6,-24],r:.62,c:0x9b83bd},{p:[-15,-8,-31],r:.38,c:0x6d9bb8},{p:[17,-11,-34],r:.52,c:0xb77c62}].forEach(d=>{
+    const planet=new THREE.Mesh(new THREE.SphereGeometry(d.r,24,18),new THREE.MeshStandardMaterial({color:d.c,roughness:1}));
+    planet.position.set(...d.p);scene.add(planet);
+  });
+  moonOrbit=new THREE.Group();scene.add(moonOrbit);
+  const orbitLine=new THREE.Mesh(new THREE.TorusGeometry(10.2,.008,4,180),new THREE.MeshBasicMaterial({color:0x7897bd,transparent:true,opacity:.18}));
+  orbitLine.rotation.x=.38;moonOrbit.add(orbitLine);
+  const moon=new THREE.Mesh(new THREE.SphereGeometry(.43,28,20),new THREE.MeshStandardMaterial({color:0xb7c2d1,roughness:1}));
+  moon.position.set(10.2,0,0);moonOrbit.add(moon);
+  const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:makeGlowTexture("rgba(185,210,245,.28)","rgba(130,165,220,0)"),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
+  halo.position.copy(moon.position);halo.scale.set(2.1,2.1,1);moonOrbit.add(halo);
+}
+
 function init3D(){
   scene=new THREE.Scene();scene.background=new THREE.Color("#070b14");
   camera=new THREE.PerspectiveCamera(38,innerWidth/innerHeight,.1,100);camera.position.set(0,0,targetZoom);
@@ -59,6 +89,8 @@ function init3D(){
   globe.add(sphere);
   const wire=new THREE.Mesh(new THREE.SphereGeometry(4.48,36,24),new THREE.MeshBasicMaterial({color:0x35547c,wireframe:true,transparent:true,opacity:.14}));globe.add(wire);
   makeStars();
+  addCosmicBackdrop();
+  cosmicClock = new THREE.Clock();
   addMovieTiles();
   renderer.domElement.addEventListener("pointerdown",onPointerDown);
   renderer.domElement.addEventListener("pointermove",onPointerMove);
@@ -117,7 +149,9 @@ function animate(){
     if(Math.abs(velocityX)+Math.abs(velocityY)<.00015){velocityX*=.9;velocityY*=.9}
   }
   camera.position.z+=(targetZoom-camera.position.z)*.09;camera.lookAt(0,0,0);
-  starField.rotation.y+=.00012;renderer.render(scene,camera);
+  starField.rotation.y+=.000035;
+  if(moonOrbit&&cosmicClock){const t=cosmicClock.getElapsedTime();moonOrbit.rotation.y=t*.055;moonOrbit.rotation.x=.38+Math.sin(t*.12)*.035;}
+  renderer.render(scene,camera);
 }
 function openMovie(movie){selectedMesh=movie;detailTitle.textContent=movie.title;detailCategory.textContent=movie.category||"KINO";detailBackdrop.classList.add("open")}
 function closeMovie(){detailBackdrop.classList.remove("open")}
