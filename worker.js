@@ -52,7 +52,6 @@ async function telegramUser(request, env) {
   const params = new URLSearchParams(raw);
   const receivedHash = params.get("hash") || "";
   params.delete("hash");
-  params.delete("signature");
   const dataCheck = [...params.entries()].sort(([a],[b]) => a.localeCompare(b)).map(([k,v]) => k + "=" + v).join("\n");
   const secret = await hmac(new TextEncoder().encode("WebAppData"), env.BOT_TOKEN);
   const expected = hex(await hmac(secret, dataCheck));
