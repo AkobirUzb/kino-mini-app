@@ -22,6 +22,7 @@
     .drawer h1{font-size:22px;margin:0 0 6px;letter-spacing:-.04em}.drawer p{margin:0 0 26px;color:var(--muted);font-size:13px}
     .menu-label{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:#74839b;margin:22px 0 10px}
     .category-list{display:grid;gap:7px}.category{width:100%;text-align:left;border:1px solid transparent;border-radius:12px;padding:12px 13px;background:transparent;color:#dce5f5;font-size:14px;cursor:pointer}.category.active{background:rgba(93,150,235,.15);border-color:rgba(130,184,255,.28);color:#fff}
+    .profile-open{width:100%;display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:13px;padding:12px;background:#111b2c;color:#fff;text-align:left;font-size:14px;cursor:pointer}.profile-avatar{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;overflow:hidden;background:#263b5b;color:#fff;font-weight:750}.profile-avatar img{width:100%;height:100%;object-fit:cover}.profile-panel{margin-top:12px;padding:14px;border:1px solid var(--line);border-radius:15px;background:rgba(255,255,255,.035)}.profile-panel[hidden]{display:none}.profile-panel strong{display:block;font-size:15px}.profile-panel small{display:block;color:var(--muted);margin-top:4px}.favorite-list{display:grid;gap:7px;margin-top:13px}.favorite-item{display:flex;justify-content:space-between;gap:10px;width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:#111b2c;color:#eaf1ff;text-align:left;cursor:pointer}.favorite-button{width:100%;margin-bottom:10px!important;background:#253a58!important}
     .search-wrap{margin-top:22px}.search-wrap input{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px 13px;background:#111b2c;color:white;font-size:14px;outline:none}.search-wrap input:focus{border-color:rgba(130,184,255,.6)}
     .detail-backdrop{position:fixed;z-index:12;inset:0;background:rgba(2,5,12,.72);backdrop-filter:blur(9px);display:none;align-items:center;justify-content:center;padding:22px}.detail-backdrop.open{display:flex}
     .detail{width:min(420px,100%);border:1px solid var(--line);border-radius:22px;background:linear-gradient(145deg,#17243a,#0c1322 65%);padding:23px;box-shadow:0 24px 90px #0009}
@@ -38,6 +39,8 @@
   <div class="drawer-backdrop" id="drawerBackdrop"></div>
   <aside class="drawer" aria-label="Kino kategoriyalari">
     <h1>Kino shari</h1><p>Tomosha qilish uchun olamni kashf eting.</p>
+    <button class="profile-open" id="profileButton"><span class="profile-avatar" id="profileAvatar">K</span><span>Profil va sevimlilar</span></button>
+    <div class="profile-panel" id="profilePanel" hidden><strong id="profileName">Profil yuklanmoqda…</strong><small id="profileUsername"></small><div class="menu-label">Sevimli kinolar</div><div class="favorite-list" id="favoriteList"></div></div>
     <div class="menu-label">Kategoriyalar</div>
     <div class="category-list" id="categoryList"></div>
     <div class="search-wrap"><div class="menu-label">Kino qidirish</div><input id="searchInput" type="search" placeholder="Kino nomini yozing…"></div>
@@ -48,9 +51,10 @@
       <div class="detail-kicker" id="detailCategory">KINO</div>
       <h2 id="detailTitle"></h2>
       <div class="detail-meta" id="detailMeta"></div><p id="detailDescription">Kino tavsifi yuklanmoqda...</p>
-      <div class="detail-actions"><button class="primary" id="watchButton">▶ TOMOSHA QILISH</button><button id="backButton">Ortga</button></div>
+      <button class="favorite-button" id="favoriteButton" disabled>♡ Sevimlilarga qo‘shish</button><div class="detail-actions"><button class="primary" id="watchButton">▶ TOMOSHA QILISH</button><button id="backButton">Ortga</button></div>
     </section>
   </div>
-  <script type="module" src="app.js?v=20261223-5"></script>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script type="module" src="app.js?v=20261223-6"></script>
 </body>
 </html>
