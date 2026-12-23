@@ -40,8 +40,6 @@ export default {
   async fetch(request, env) {
     const origin = request.headers.get("Origin") || "";
     const headers = cors(origin);
-    if (request.method === "OPTIONS") return new Response(null, { headers });
-    if (origin !== ALLOWED_ORIGIN) return Response.json({ error: "Origin ruxsat etilmagan." }, { status: 403, headers });
     const url = new URL(request.url);
     if (url.pathname === "/helper-webhook" && request.method === "POST") {
       if (!env.HELPER_WEBHOOK_SECRET || request.headers.get("X-Telegram-Bot-Api-Secret-Token") !== env.HELPER_WEBHOOK_SECRET)
@@ -51,10 +49,9 @@ export default {
       const message = update.message;
       const chatId = message?.chat?.id;
       const video = message?.video || message?.document;
-      if (chatId && video?.file_id) {
-        const fileId = video.file_id;
+      if (chatId && video?.file_id && env.HELPER_BOT_TOKEN) {
         const kind = message.video ? "video" : "document";
-        const reply = "FILE_ID (" + kind + "):\\n" + fileId;
+        const reply = "FILE_ID (" + kind + "):\\n" + video.file_id;
         await fetch("https://api.telegram.org/bot" + env.HELPER_BOT_TOKEN + "/sendMessage", {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ chat_id: chatId, text: reply })
@@ -62,6 +59,8 @@ export default {
       }
       return new Response("OK");
     }
+    if (request.method === "OPTIONS") return new Response(null, { headers });
+    if (origin !== ALLOWED_ORIGIN) return Response.json({ error: "Origin ruxsat etilmagan." }, { status: 403, headers });
     if (url.pathname !== "/watch" || request.method !== "POST")
       return Response.json({ error: "Endpoint topilmadi." }, { status: 404, headers });
     if (!env.TELEGRAM_BOT_TOKEN)
