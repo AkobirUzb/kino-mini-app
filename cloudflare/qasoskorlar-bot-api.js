@@ -1,0 +1,79 @@
+const ALLOWED_ORIGIN = "https://akobiruzb.github.io";
+function cors(origin) {
+  return {
+    "Access-Control-Allow-Origin": origin === ALLOWED_ORIGIN ? ALLOWED_ORIGIN : "null",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, X-Telegram-Init-Data",
+    "Vary": "Origin"
+  };
+}
+function hex(bytes) {
+  return [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+async function verifyTelegramInitData(initData, token) {
+  if (!initData || !token) return null;
+  const params = new URLSearchParams(initData);
+  const receivedHash = params.get("hash");
+  if (!receivedHash) return null;
+  params.delete("hash");
+  const checkString = [...params.entries()].sort(([a], [b]) => a.localeCompare(b))
+    .map(([key, value]) => key + "=" + value).join("\n");
+  const encoder = new TextEncoder();
+  const webAppKey = await crypto.subtle.importKey("raw", encoder.encode("WebAppData"),
+    { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const secret = await crypto.subtle.sign("HMAC", webAppKey, encoder.encode(token));
+  const signingKey = await crypto.subtle.importKey("raw", secret,
+    { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const calculatedHash = hex(await crypto.subtle.sign("HMAC", signingKey, encoder.encode(checkString)));
+  if (calculatedHash.length !== receivedHash.length) return null;
+  let diff = 0;
+  for (let i = 0; i < calculatedHash.length; i++) diff |= calculatedHash.charCodeAt(i) ^ receivedHash.charCodeAt(i);
+  if (diff !== 0) return null;
+  const authDate = Number(params.get("auth_date"));
+  if (!Number.isFinite(authDate) || Math.abs(Date.now() / 1000 - authDate) > 86400) return null;
+  try {
+    const user = JSON.parse(params.get("user") || "null");
+    return user && Number.isInteger(user.id) ? user : null;
+  } catch { return null; }
+}
+export default {
+  async fetch(request, env) {
+    const origin = request.headers.get("Origin") || "";
+    const headers = cors(origin);
+    if (request.method === "OPTIONS") return new Response(null, { headers });
+    if (origin !== ALLOWED_ORIGIN) return Response.json({ error: "Origin ruxsat etilmagan." }, { status: 403, headers });
+    const url = new URL(request.url);
+    if (url.pathname !== "/watch" || request.method !== "POST")
+      return Response.json({ error: "Endpoint topilmadi." }, { status: 404, headers });
+    if (!env.TELEGRAM_BOT_TOKEN)
+      return Response.json({ error: "TELEGRAM_BOT_TOKEN Secret sozlanmagan." }, { status: 503, headers });
+    const user = await verifyTelegramInitData(request.headers.get("X-Telegram-Init-Data") || "", env.TELEGRAM_BOT_TOKEN);
+    if (!user) return Response.json({ error: "Telegram sessiyasi tasdiqlanmadi. Mini App’ni bot ichidan qayta oching." }, { status: 401, headers });
+    let body;
+    try { body = await request.json(); } catch {
+      return Response.json({ error: "So‘rov formati noto‘g‘ri." }, { status: 400, headers });
+    }
+    const command = String(body.command || "");
+    if (!/^\/[a-zA-Z0-9_]{1,64}$/.test(command))
+      return Response.json({ error: "Kino buyrug‘i noto‘g‘ri." }, { status: 400, headers });
+    let mapping;
+    try { mapping = JSON.parse(env.VIDEO_FILE_IDS || "{}"); } catch {
+      return Response.json({ error: "VIDEO_FILE_IDS JSON formati noto‘g‘ri." }, { status: 500, headers });
+    }
+    const fileIds = mapping[command];
+    if (!Array.isArray(fileIds) || fileIds.length === 0 || fileIds.some(id => typeof id !== "string" || !id.trim()))
+      return Response.json({ error: command + " uchun video file_id hali sozlanmagan." }, { status: 409, headers });
+    let sent = 0;
+    for (const fileId of fileIds) {
+      const r = await fetch("https://api.telegram.org/bot" + env.TELEGRAM_BOT_TOKEN + "/sendVideo", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chat_id: user.id, video: fileId })
+      });
+      const result = await r.json();
+      if (!r.ok || !result.ok)
+        return Response.json({ error: "Telegram videoni yubora olmadi.", sent, detail: result.description || "Telegram API xatosi." }, { status: 502, headers });
+      sent++;
+    }
+    return Response.json({ ok: true, sent }, { headers });
+  }
+};
