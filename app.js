@@ -8,6 +8,9 @@ const searchInput = document.querySelector("#searchInput");
 const detailBackdrop = document.querySelector("#detailBackdrop");
 const detailTitle = document.querySelector("#detailTitle");
 const detailCategory = document.querySelector("#detailCategory");
+const detailDescription = document.querySelector("#detailDescription");
+const detailMeta = document.querySelector("#detailMeta");
+const watchButton = document.querySelector("#watchButton");
 const hint = document.querySelector("#hint");
 
 let movies = [];
@@ -201,7 +204,8 @@ function animate(){
   if(moonOrbit&&cosmicClock){const t=cosmicClock.getElapsedTime();moonOrbit.rotation.y=t*.055;moonOrbit.rotation.x=.38+Math.sin(t*.12)*.035;}
   renderer.render(scene,camera);
 }
-function openMovie(movie){selectedMesh=movie;detailTitle.textContent=movie.title;detailCategory.textContent=movie.category||"KINO";detailBackdrop.classList.add("open")}
+function openMovie(movie){selectedMesh=movie;detailTitle.textContent=movie.title;detailCategory.textContent=movie.category||"KINO";detailDescription.textContent=(movie.description||"").trim()||"Bu kino haqida tavsif hozircha qo‘shilmagan.";detailMeta.textContent=movie.release_year?String(movie.release_year):"";watchButton.disabled=!movie.command;detailBackdrop.classList.add("open")}
+watchButton.addEventListener("click",()=>{if(!selectedMesh?.command)return;const url="https://t.me/qasoskorlar_5bot?text="+encodeURIComponent(selectedMesh.command);if(window.Telegram?.WebApp?.openTelegramLink)window.Telegram.WebApp.openTelegramLink(url);else window.open(url,"_blank","noopener")});
 function closeMovie(){detailBackdrop.classList.remove("open")}
 function renderCategories(){
   categoryList.innerHTML="";
