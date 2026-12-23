@@ -14,6 +14,7 @@ let movies = [];
 let activeCategory = "Barchasi";
 let scene, camera, renderer, globe, starField, moonOrbit, cosmicClock;
 let pointer = null, lastX = 0, lastY = 0, velocityX = 0, velocityY = 0;
+let cameraYaw = 0, cameraPitch = 0.08, cameraVelocityX = 0, cameraVelocityY = 0;
 let pinchDistance = 0, targetZoom = 10.8, selectedMesh = null;
 const raycaster = new THREE.Raycaster();
 const pointerNdc = new THREE.Vector2();
@@ -56,29 +57,27 @@ function makeGlowTexture(inner,outer){
 }
 function addCosmicBackdrop(){
   const nebula=new THREE.Sprite(new THREE.SpriteMaterial({map:makeGlowTexture("rgba(72,119,205,.20)","rgba(35,65,125,0)"),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
-  nebula.position.set(-13,7,-25);nebula.scale.set(23,15,1);scene.add(nebula);
+  nebula.position.set(-22,12,-48);nebula.scale.set(34,22,1);scene.add(nebula);
   const violet=new THREE.Sprite(new THREE.SpriteMaterial({map:makeGlowTexture("rgba(112,65,160,.13)","rgba(65,35,110,0)"),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
-  violet.position.set(15,-9,-30);violet.scale.set(25,17,1);scene.add(violet);
+  violet.position.set(26,-16,-55);violet.scale.set(38,25,1);scene.add(violet);
   const sunGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:makeGlowTexture("rgba(255,220,150,.95)","rgba(255,130,55,0)"),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
-  sunGlow.position.set(-12,8,-27);sunGlow.scale.set(8,8,1);scene.add(sunGlow);
+  sunGlow.position.set(-25,15,-52);sunGlow.scale.set(13,13,1);scene.add(sunGlow);
   const sun=new THREE.Mesh(new THREE.SphereGeometry(1.05,32,24),new THREE.MeshBasicMaterial({color:0xffbd68}));
-  sun.position.set(-12,8,-28);scene.add(sun);
+  sun.position.set(-25,15,-54);scene.add(sun);
   [{p:[13,6,-24],r:.62,c:0x9b83bd},{p:[-15,-8,-31],r:.38,c:0x6d9bb8},{p:[17,-11,-34],r:.52,c:0xb77c62}].forEach(d=>{
     const planet=new THREE.Mesh(new THREE.SphereGeometry(d.r,24,18),new THREE.MeshStandardMaterial({color:d.c,roughness:1}));
     planet.position.set(...d.p);scene.add(planet);
   });
   moonOrbit=new THREE.Group();scene.add(moonOrbit);
-  const orbitLine=new THREE.Mesh(new THREE.TorusGeometry(10.2,.008,4,180),new THREE.MeshBasicMaterial({color:0x7897bd,transparent:true,opacity:.18}));
-  orbitLine.rotation.x=.38;moonOrbit.add(orbitLine);
   const moon=new THREE.Mesh(new THREE.SphereGeometry(.43,28,20),new THREE.MeshStandardMaterial({color:0xb7c2d1,roughness:1}));
-  moon.position.set(10.2,0,0);moonOrbit.add(moon);
+  moon.position.set(13.5,0,0);moonOrbit.add(moon);
   const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:makeGlowTexture("rgba(185,210,245,.28)","rgba(130,165,220,0)"),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
   halo.position.copy(moon.position);halo.scale.set(2.1,2.1,1);moonOrbit.add(halo);
 }
 
 function init3D(){
   scene=new THREE.Scene();scene.background=new THREE.Color("#070b14");
-  camera=new THREE.PerspectiveCamera(38,innerWidth/innerHeight,.1,100);camera.position.set(0,0,targetZoom);
+  camera=new THREE.PerspectiveCamera(42,innerWidth/innerHeight,.1,140);camera.position.set(0,0,targetZoom);
   renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:"high-performance"});
   renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;stage.appendChild(renderer.domElement);
   scene.add(new THREE.AmbientLight(0x9eb8df,1.4));
@@ -124,7 +123,7 @@ function onPointerMove(e){
   if(e.pointerId===pointer){
     const dx=e.clientX-lastX,dy=e.clientY-lastY;
     if(!document.body.classList.contains("menu-open")&&!detailBackdrop.classList.contains("open")){
-      velocityX=dx*.004;velocityY=dy*.004;globe.rotation.y+=velocityX;globe.rotation.x+=velocityY;globe.rotation.x=THREE.MathUtils.clamp(globe.rotation.x,-1.35,1.35);
+      cameraVelocityX=dx*.0042;cameraVelocityY=dy*.0034;cameraYaw+=cameraVelocityX;cameraPitch=THREE.MathUtils.clamp(cameraPitch+cameraVelocityY,-.95,.95);
     }
     lastX=e.clientX;lastY=e.clientY;
   }else if(pinchDistance){
@@ -134,7 +133,7 @@ function onPointerMove(e){
 function onPointerUp(e){
   if(e.pointerId===pointer)pointer=null;
   pinchDistance=0;
-  if(e.pointerType==="mouse"&&Math.abs(velocityX)+Math.abs(velocityY)<.001)pickMovie(e);
+  if(e.pointerType==="mouse"&&Math.abs(cameraVelocityX)+Math.abs(cameraVelocityY)<.001)pickMovie(e);
 }
 function onWheel(e){e.preventDefault();targetZoom=THREE.MathUtils.clamp(targetZoom+e.deltaY*.008,6.5,18)}
 function pickMovie(e){
@@ -145,11 +144,19 @@ function pickMovie(e){
 function animate(){
   requestAnimationFrame(animate);
   if(pointer===null&&!document.body.classList.contains("menu-open")&&!detailBackdrop.classList.contains("open")){
-    globe.rotation.y+=velocityX;globe.rotation.x+=velocityY;velocityX*=.965;velocityY*=.965;
-    if(Math.abs(velocityX)+Math.abs(velocityY)<.00015){velocityX*=.9;velocityY*=.9}
+    cameraYaw+=cameraVelocityX;cameraPitch=THREE.MathUtils.clamp(cameraPitch+cameraVelocityY,-.95,.95);
+    cameraVelocityX*=.965;cameraVelocityY*=.965;
+    if(Math.abs(cameraVelocityX)+Math.abs(cameraVelocityY)<.00012){cameraVelocityX*=.9;cameraVelocityY*=.9}
   }
-  camera.position.z+=(targetZoom-camera.position.z)*.09;camera.lookAt(0,0,0);
-  starField.rotation.y+=.000035;
+  const orbitRadius=THREE.MathUtils.lerp(camera.position.length(),targetZoom,.09);
+  camera.position.set(
+    orbitRadius*Math.sin(cameraYaw)*Math.cos(cameraPitch),
+    orbitRadius*Math.sin(cameraPitch),
+    orbitRadius*Math.cos(cameraYaw)*Math.cos(cameraPitch)
+  );
+  camera.lookAt(0,0,0);
+  globe.rotation.y+=.00022;
+  starField.rotation.y+=.000045;
   if(moonOrbit&&cosmicClock){const t=cosmicClock.getElapsedTime();moonOrbit.rotation.y=t*.055;moonOrbit.rotation.x=.38+Math.sin(t*.12)*.035;}
   renderer.render(scene,camera);
 }
