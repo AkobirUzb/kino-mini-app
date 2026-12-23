@@ -25,7 +25,7 @@ let currentUser = null;
 let favorites = [];
 let activeCategory = "Barchasi";
 let scene, camera, renderer, globe, starField, moonOrbit, cosmicClock;
-let pointers = new Map(), lastX = 0, lastY = 0, velocityX = 0, velocityY = 0, pinchStart = 0, pinchZoom = 0;
+let pointers = new Map(), lastX = 0, lastY = 0, velocityX = 0, velocityY = 0, pinchStart = 0, pinchZoom = 0, pointerMoved = false;
 let cameraYaw = 0, cameraPitch = 0.08, cameraVelocityX = 0, cameraVelocityY = 0;
 let pinchDistance = 0, targetZoom = 10.8, selectedMesh = null;
 const raycaster = new THREE.Raycaster();
@@ -175,7 +175,7 @@ function addMovieTiles(){
 function onPointerDown(e){
   renderer.domElement.setPointerCapture(e.pointerId);
   pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  if(pointers.size===1){lastX=e.clientX;lastY=e.clientY;velocityX=velocityY=0}
+  if(pointers.size===1){lastX=e.clientX;lastY=e.clientY;velocityX=velocityY=0;pointerMoved=false}
   if(pointers.size===2){
     const pts=[...pointers.values()];
     pinchStart=Math.hypot(pts[1].x-pts[0].x,pts[1].y-pts[0].y);
@@ -193,9 +193,10 @@ function onPointerMove(e){
     return;
   }
   const dx=e.clientX-previous.x,dy=e.clientY-previous.y;
+  if(Math.abs(dx)+Math.abs(dy)>1)pointerMoved=true;
   if(!document.body.classList.contains("menu-open")&&!detailBackdrop.classList.contains("open")){
-    globe.rotation.y+=dx*.0052;
-    globe.rotation.x=THREE.MathUtils.clamp(globe.rotation.x+dy*.0052,-1.25,1.25);
+    cameraYaw-=dx*.0052;
+    cameraPitch=THREE.MathUtils.clamp(cameraPitch+dy*.0052,-1.45,1.45);
   }
   lastX=e.clientX;lastY=e.clientY;
 }
@@ -203,7 +204,8 @@ function onPointerUp(e){
   const wasSingle=pointers.size===1;
   pointers.delete(e.pointerId);
   if(pointers.size<2)pinchStart=0;
-  if(wasSingle&&e.pointerType==="mouse"&&Math.abs(cameraVelocityX)+Math.abs(cameraVelocityY)<.001)pickMovie(e);
+  if(wasSingle&&e.pointerType==="mouse"&&!pointerMoved)pickMovie(e);
+  pointerMoved=false;
 }
 function onWheel(e){e.preventDefault();targetZoom=THREE.MathUtils.clamp(targetZoom+e.deltaY*.008,innerWidth<700?4.62:4.62,innerWidth<700?30:24)}
 function pickMovie(e){
@@ -214,7 +216,12 @@ function pickMovie(e){
 function animate(){
   requestAnimationFrame(animate);
   const orbitRadius=THREE.MathUtils.lerp(camera.position.length(),targetZoom,.09);
-  camera.position.set(0,0,orbitRadius);
+  const cosPitch=Math.cos(cameraPitch);
+  camera.position.set(
+    orbitRadius*Math.sin(cameraYaw)*cosPitch,
+    orbitRadius*Math.sin(cameraPitch),
+    orbitRadius*Math.cos(cameraYaw)*cosPitch
+  );
   camera.lookAt(0,0,0);
   globe.rotation.y+=.00022;
   starField.rotation.y+=.000018;
