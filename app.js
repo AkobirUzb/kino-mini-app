@@ -229,7 +229,45 @@ function animate(){
   if(moonOrbit&&cosmicClock){const t=cosmicClock.getElapsedTime();moonOrbit.rotation.y=t*.055;moonOrbit.rotation.x=.38+Math.sin(t*.12)*.035;}
   renderer.render(scene,camera);
 }
-function openMovie(movie){selectedMesh=movie;favoriteButton.textContent=favorites.some(x=>x.id===movie.id)?"♥ Sevimlilardan olib tashlash":"♡ Sevimlilarga qo‘shish";favoriteButton.disabled=!window.Telegram?.WebApp?.initData;detailTitle.textContent=movie.title;detailCategory.textContent=movie.category||"KINO";detailDescription.textContent=(movie.description||"").trim()||"Bu kino haqida tavsif hozircha qo‘shilmagan.";detailMeta.textContent=movie.release_year?String(movie.release_year):"";watchButton.href=movie.command?"https://t.me/Qasoskorlar_5bot?text="+encodeURIComponent(movie.command):"#";watchButton.setAttribute("aria-disabled",String(!movie.command));watchButton.tabIndex=movie.command?0:-1;watchButton.classList.toggle("disabled",!movie.command);watchButton.textContent=movie.command?`${movie.command} · TOMOSHA QILISH`:"TOMOSHA QILISH";detailBackdrop.classList.add("open")}
+function openMovie(movie){
+  selectedMesh=movie;
+  favoriteButton.textContent=favorites.some(x=>x.id===movie.id)?"♥ Sevimlilardan olib tashlash":"♡ Sevimlilarga qo‘shish";
+  favoriteButton.disabled=!window.Telegram?.WebApp?.initData;
+  detailTitle.textContent=movie.title;
+  detailCategory.textContent=movie.category||"KINO";
+  detailDescription.textContent=(movie.description||"").trim()||"Bu kino haqida tavsif hozircha qo‘shilmagan.";
+  detailMeta.textContent=movie.release_year?String(movie.release_year):"";
+  watchButton.href="#";
+  watchButton.setAttribute("aria-disabled",String(!movie.command));
+  watchButton.tabIndex=movie.command?0:-1;
+  watchButton.classList.toggle("disabled",!movie.command);
+  watchButton.textContent=movie.command?"▶ TOMOSHA QILISH":"TOMOSHA QILISH";
+  detailBackdrop.classList.add("open");
+}
+
+watchButton.addEventListener("click",async event=>{
+  event.preventDefault();
+  if(!selectedMesh?.command||watchButton.classList.contains("disabled"))return;
+  const initData=window.Telegram?.WebApp?.initData||"";
+  if(!initData){alert("Kino yuborish uchun Mini App’ni Telegram bot ichidan oching.");return}
+  watchButton.textContent="YUBORILMOQDA…";
+  watchButton.classList.add("disabled");
+  try{
+    const response=await fetch("https://qasoskorlar-bot-api.akobir-orolov2010.workers.dev/watch",{
+      method:"POST",
+      headers:{"Content-Type":"application/json","X-Telegram-Init-Data":initData},
+      body:JSON.stringify({command:selectedMesh.command})
+    });
+    const data=await response.json();
+    if(!response.ok)throw new Error(data.error||"Videoni yuborishda xatolik.");
+    watchButton.textContent=data.sent+" ta video yuborildi ✓";
+  }catch(error){
+    alert(error.message);
+    watchButton.textContent="▶ TOMOSHA QILISH";
+  }finally{
+    watchButton.classList.remove("disabled");
+  }
+});
 
 favoriteButton.addEventListener("click",async()=>{
   if(!selectedMesh?.id||!window.Telegram?.WebApp?.initData)return;
