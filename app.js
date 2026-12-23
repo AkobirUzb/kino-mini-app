@@ -193,7 +193,7 @@ function onPointerMove(e){
     return;
   }
   const dx=e.clientX-previous.x,dy=e.clientY-previous.y;
-  if(Math.abs(dx)+Math.abs(dy)>1)pointerMoved=true;
+  if(Math.abs(dx)+Math.abs(dy)>6)pointerMoved=true;
   if(!document.body.classList.contains("menu-open")&&!detailBackdrop.classList.contains("open")){
     cameraYaw-=dx*.0052;
     cameraPitch=THREE.MathUtils.clamp(cameraPitch+dy*.0052,-1.45,1.45);
@@ -204,7 +204,7 @@ function onPointerUp(e){
   const wasSingle=pointers.size===1;
   pointers.delete(e.pointerId);
   if(pointers.size<2)pinchStart=0;
-  if(wasSingle&&e.pointerType==="mouse"&&!pointerMoved)pickMovie(e);
+  if(wasSingle&&!pointerMoved)pickMovie(e);
   pointerMoved=false;
 }
 function onWheel(e){e.preventDefault();targetZoom=THREE.MathUtils.clamp(targetZoom+e.deltaY*.008,innerWidth<700?4.62:4.62,innerWidth<700?30:24)}
