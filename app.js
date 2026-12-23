@@ -152,6 +152,15 @@ function addMovieTiles(){
       const loader=new THREE.TextureLoader();loader.setCrossOrigin("anonymous");
       loader.load(movie.poster_url,texture=>{
         texture.colorSpace=THREE.SRGBColorSpace;
+        // Posterning asl nisbatini saqlash: landscape, portrait yoki square.
+        const imageWidth=texture.image?.naturalWidth||texture.image?.width||1;
+        const imageHeight=texture.image?.naturalHeight||texture.image?.height||1;
+        const aspect=imageWidth/imageHeight;
+        const maxSide=1.65;
+        const tileWidth=aspect>=1?maxSide:maxSide*aspect;
+        const tileHeight=aspect>=1?maxSide/aspect:maxSide;
+        mesh.geometry.dispose();
+        mesh.geometry=new THREE.PlaneGeometry(tileWidth,tileHeight);
         const crop=movie.crop_settings||{};const zoom=THREE.MathUtils.clamp(Number(crop.zoom)||1,1,3);
         texture.repeat.set(1/zoom,1/zoom);
         texture.offset.set((1-1/zoom)*(0.5+(Number(crop.x)||0)/200),(1-1/zoom)*(0.5+(Number(crop.y)||0)/200));
