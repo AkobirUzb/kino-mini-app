@@ -53,17 +53,14 @@ async function telegramUser(request, env) {
   const receivedHash = params.get("hash") || "";
   params.delete("hash");
   params.delete("signature");
-  const dataCheck = [...params.entries()].sort(([a],[b]) => a.localeCompare(b)).map(([k,v]) => k + "=" + v).join("\\n");
+  const dataCheck = [...params.entries()].sort(([a],[b]) => a.localeCompare(b)).map(([k,v]) => k + "=" + v).join("\n");
   const secret = await hmac(new TextEncoder().encode("WebAppData"), env.BOT_TOKEN);
   const expected = hex(await hmac(secret, dataCheck));
-  if (!receivedHash || expected.length !== receivedHash.length || !crypto.subtle.timingSafeEqual) {
-    if (expected !== receivedHash) throw new Error("Telegram tasdiqlash ma'lumoti noto'g'ri.");
-  } else {
-    const a = new TextEncoder().encode(expected), b = new TextEncoder().encode(receivedHash);
-    if (a.length !== b.length) throw new Error("Telegram tasdiqlash ma'lumoti noto'g'ri.");
-    let diff = 0; for (let i=0;i<a.length;i++) diff |= a[i]^b[i];
-    if (diff) throw new Error("Telegram tasdiqlash ma'lumoti noto'g'ri.");
-  }
+  if (!receivedHash || expected.length !== receivedHash.length) throw new Error("Telegram tasdiqlash ma'lumoti noto'g'ri.");
+  const expectedBytes = new TextEncoder().encode(expected), receivedBytes = new TextEncoder().encode(receivedHash);
+  let hashDiff = 0;
+  for (let i = 0; i < expectedBytes.length; i++) hashDiff |= expectedBytes[i] ^ receivedBytes[i];
+  if (hashDiff !== 0) throw new Error("Telegram tasdiqlash ma'lumoti noto'g'ri.");
   const authDate = Number(params.get("auth_date") || 0);
   if (!authDate || Math.abs(Date.now()/1000-authDate) > 86400) throw new Error("Telegram sessiyasi eskirgan. Mini App'ni qayta oching.");
   const user = JSON.parse(params.get("user") || "null");
