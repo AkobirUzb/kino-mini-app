@@ -55,9 +55,9 @@ function makePosterTexture(movie,index){
 function makeStars(){
   starField=new THREE.Group();
   const layers=[
-    {count:2600,min:38,max:105,size:.045,opacity:.72,color:0xc4d7ff},
-    {count:1050,min:32,max:92,size:.075,opacity:.78,color:0xe0eaff},
-    {count:260,min:42,max:110,size:.12,opacity:.86,color:0xffe8c7}
+    {count:4200,min:75,max:190,size:.055,opacity:.76,color:0xc4d7ff},
+    {count:1800,min:65,max:175,size:.085,opacity:.8,color:0xe0eaff},
+    {count:480,min:80,max:200,size:.14,opacity:.88,color:0xffe8c7}
   ];
   layers.forEach(layer=>{
     const positions=[];
@@ -84,6 +84,25 @@ function makeStars(){
     starField.add(points);
   });
   scene.add(starField);
+  // Uzoq galaktika tumanliklari: Kino Shari atrofidagi bo'sh fazoni to'ldiradi.
+  const galaxy=new THREE.Group();
+  const clouds=[
+    [-62,34,-92,0x6947b8,58,42,.22],
+    [74,-28,-108,0x245ca8,66,48,.19],
+    [-18,-62,-125,0x9a3e83,72,46,.16],
+    [96,48,72,0x315caa,62,44,.17],
+    [-88,12,82,0x633b9a,68,50,.16],
+    [8,86,40,0x287f9b,58,42,.13]
+  ];
+  clouds.forEach(([x,y,z,color,w,h,opacity])=>{
+    const sprite=new THREE.Sprite(new THREE.SpriteMaterial({
+      map:makeGlowTexture("rgba(255,255,255,.68)","rgba(255,255,255,0)"),
+      color,transparent:true,opacity,blending:THREE.AdditiveBlending,depthWrite:false
+    }));
+    sprite.position.set(x,y,z);sprite.scale.set(w,h,1);galaxy.add(sprite);
+  });
+  scene.add(galaxy);
+  starField.userData.galaxy=galaxy;
 }
 
 function makeGlowTexture(inner,outer){
@@ -112,7 +131,7 @@ function addAtmosphere(parent,radius,color,opacity=.22){
   parent.add(glow);
 }
 function addCosmicBackdrop(){
-  const system=new THREE.Group();system.position.set(-25,15,-54);scene.add(system);
+  const system=new THREE.Group();system.position.set(-34,18,-48);system.scale.setScalar(1.9);scene.add(system);
   const sun=new THREE.Mesh(new THREE.SphereGeometry(1.55,64,48),new THREE.MeshBasicMaterial({color:0xffc36c}));
   system.add(sun);
   const sunGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:makeGlowTexture("rgba(255,224,165,.95)","rgba(255,115,35,0)"),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
