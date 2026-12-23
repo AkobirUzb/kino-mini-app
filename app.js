@@ -41,10 +41,37 @@ function makePosterTexture(movie,index){
 }
 
 function makeStars(){
-  const positions=[];for(let i=0;i<1100;i++){const r=THREE.MathUtils.randFloat(18,42),u=Math.random()*Math.PI*2,v=Math.acos(THREE.MathUtils.randFloatSpread(2));positions.push(r*Math.sin(v)*Math.cos(u),r*Math.cos(v),r*Math.sin(v)*Math.sin(u))}
-  const geo=new THREE.BufferGeometry();geo.setAttribute("position",new THREE.Float32BufferAttribute(positions,3));
-  const mat=new THREE.PointsMaterial({color:0x9eb9e8,size:.055,transparent:true,opacity:.62});
-  starField=new THREE.Points(geo,mat);scene.add(starField);
+  starField=new THREE.Group();
+  const layers=[
+    {count:2600,min:38,max:105,size:.045,opacity:.72,color:0xc4d7ff},
+    {count:1050,min:32,max:92,size:.075,opacity:.78,color:0xe0eaff},
+    {count:260,min:42,max:110,size:.12,opacity:.86,color:0xffe8c7}
+  ];
+  layers.forEach(layer=>{
+    const positions=[];
+    for(let i=0;i<layer.count;i++){
+      const radius=THREE.MathUtils.randFloat(layer.min,layer.max);
+      const azimuth=Math.random()*Math.PI*2;
+      const elevation=Math.acos(THREE.MathUtils.randFloatSpread(2));
+      positions.push(
+        radius*Math.sin(elevation)*Math.cos(azimuth),
+        radius*Math.cos(elevation),
+        radius*Math.sin(elevation)*Math.sin(azimuth)
+      );
+    }
+    const geometry=new THREE.BufferGeometry();
+    geometry.setAttribute("position",new THREE.Float32BufferAttribute(positions,3));
+    const material=new THREE.PointsMaterial({
+      color:layer.color,size:layer.size,sizeAttenuation:true,
+      transparent:true,opacity:layer.opacity,depthWrite:false
+    });
+    const points=new THREE.Points(geometry,material);
+    points.userData.baseOpacity=layer.opacity;
+    points.userData.twinkleSpeed=THREE.MathUtils.randFloat(.35,1.1);
+    points.userData.twinklePhase=Math.random()*Math.PI*2;
+    starField.add(points);
+  });
+  scene.add(starField);
 }
 
 function makeGlowTexture(inner,outer){
@@ -76,7 +103,7 @@ function addCosmicBackdrop(){
 }
 
 function init3D(){
-  scene=new THREE.Scene();scene.background=new THREE.Color("#070b14");
+  scene=new THREE.Scene();scene.background=new THREE.Color("#101a35");
   camera=new THREE.PerspectiveCamera(42,innerWidth/innerHeight,.1,140);camera.position.set(0,0,targetZoom);
   renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:"high-performance"});
   renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;stage.appendChild(renderer.domElement);
@@ -156,7 +183,8 @@ function animate(){
   );
   camera.lookAt(0,0,0);
   globe.rotation.y+=.00022;
-  starField.rotation.y+=.000045;
+  starField.rotation.y+=.000018;
+  starField.children.forEach(layer=>{const t=cosmicClock.getElapsedTime()*layer.userData.twinkleSpeed+layer.userData.twinklePhase;layer.material.opacity=layer.userData.baseOpacity*(.82+.18*Math.sin(t));});
   if(moonOrbit&&cosmicClock){const t=cosmicClock.getElapsedTime();moonOrbit.rotation.y=t*.055;moonOrbit.rotation.x=.38+Math.sin(t*.12)*.035;}
   renderer.render(scene,camera);
 }
