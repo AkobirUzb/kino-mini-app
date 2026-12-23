@@ -173,7 +173,34 @@ function addCosmicBackdrop(){
     tail.rotation.x=-Math.PI/2;tail.position.z=.43;group.add(head,tail);meteorGroup.add(group);
     meteorItems.push({group,phase:i*.83,speed:.12+i*.018});
   }
-  cosmicBackdrop={system,orbiters,belt,meteorItems};
+
+  // Uzoq fondagi kichik qora tuynuk: qoramtir markaz va yorqin akkretsiya diski.
+  const blackHole=new THREE.Group();
+  blackHole.position.set(88,-42,-118);
+  blackHole.scale.setScalar(1.05);
+  const shadow=new THREE.Mesh(
+    new THREE.SphereGeometry(1.05,48,36),
+    new THREE.MeshBasicMaterial({color:0x010106})
+  );
+  blackHole.add(shadow);
+  const diskMaterial=new THREE.MeshBasicMaterial({color:0xff9b55,transparent:true,opacity:.82,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
+  const disk=new THREE.Mesh(new THREE.TorusGeometry(1.75,.19,12,100),diskMaterial);
+  disk.rotation.x=Math.PI*.39;
+  blackHole.add(disk);
+  const innerDisk=new THREE.Mesh(
+    new THREE.TorusGeometry(1.34,.075,10,100),
+    new THREE.MeshBasicMaterial({color:0x8fc8ff,transparent:true,opacity:.7,blending:THREE.AdditiveBlending,depthWrite:false})
+  );
+  innerDisk.rotation.x=Math.PI*.39;
+  blackHole.add(innerDisk);
+  const lensGlow=new THREE.Sprite(new THREE.SpriteMaterial({
+    map:makeGlowTexture("rgba(120,165,255,.52)","rgba(70,90,180,0)"),
+    transparent:true,blending:THREE.AdditiveBlending,depthWrite:false
+  }));
+  lensGlow.scale.set(6.8,6.8,1);
+  blackHole.add(lensGlow);
+  scene.add(blackHole);
+  cosmicBackdrop={system,orbiters,belt,meteorItems,blackHole,disk,innerDisk};
 }
 function init3D(){
   scene=new THREE.Scene();scene.background=new THREE.Color("#101a35");
@@ -295,7 +322,7 @@ function animate(){
   starField.rotation.y+=.000018;
   starField.children.forEach(layer=>{const t=cosmicClock.getElapsedTime()*layer.userData.twinkleSpeed+layer.userData.twinklePhase;layer.material.opacity=layer.userData.baseOpacity*(.82+.18*Math.sin(t));});
   if(moonOrbit&&cosmicClock){const t=cosmicClock.getElapsedTime();moonOrbit.rotation.y=t*.055;moonOrbit.rotation.x=.38+Math.sin(t*.12)*.035;}
-  if(cosmicBackdrop&&cosmicClock){const t=cosmicClock.getElapsedTime();cosmicBackdrop.orbiters.forEach((item,i)=>{item.orbit.rotation.y=t*item.speed+item.phase;item.planet.rotation.y=t*(.08+i*.006)});cosmicBackdrop.belt.rotation.y=t*.012;cosmicBackdrop.meteorItems.forEach((m,i)=>{const q=(t*m.speed+m.phase)%1;m.group.position.set(20-q*44,12-q*24,-42-q*5);m.group.rotation.z=-.48;m.group.visible=q<.82;});}
+  if(cosmicBackdrop&&cosmicClock){const t=cosmicClock.getElapsedTime();cosmicBackdrop.orbiters.forEach((item,i)=>{item.orbit.rotation.y=t*item.speed+item.phase;item.planet.rotation.y=t*(.08+i*.006)});cosmicBackdrop.belt.rotation.y=t*.012;cosmicBackdrop.disk.rotation.z=t*.11;cosmicBackdrop.innerDisk.rotation.z=-t*.16;cosmicBackdrop.meteorItems.forEach((m,i)=>{const q=(t*m.speed+m.phase)%1;m.group.position.set(20-q*44,12-q*24,-42-q*5);m.group.rotation.z=-.48;m.group.visible=q<.82;});}
   renderer.render(scene,camera);
 }
 function openMovie(movie){
