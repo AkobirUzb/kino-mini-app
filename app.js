@@ -416,10 +416,16 @@ watchButton.addEventListener("click",async event=>{
   // Venom videolari yopiq Telegram guruhidagi xabarlarda turadi.
   // Bu yo‘l 3 GB fayllarni Worker orqali yuklab/yuborishni chetlab, Telegram xabarini ochadi.
   if(selectedMesh.command==="/venom"){
-    const quality=window.confirm("1080p sifatini ochish uchun OK bosing. 720p uchun Cancel bosing.");
-    const target=quality
-      ? "https://t.me/c/5944608281/2/8"
-      : "https://t.me/c/5944608281/2/9";
+    const part=window.prompt("Qaysi film? 1 — Venom, 2 — Venom 2, 3 — Venom 3","1");
+    if(!["1","2","3"].includes(part)) return;
+    const quality=window.prompt("Sifatni tanlang: 1080 yoki 720","1080");
+    if(!["1080","720"].includes(quality)) return;
+    const links={
+      "1":{ "1080":"https://t.me/c/5944608281/2/4", "720":"https://t.me/c/5944608281/2/5" },
+      "2":{ "1080":"https://t.me/c/5944608281/2/6", "720":"https://t.me/c/5944608281/2/7" },
+      "3":{ "1080":"https://t.me/c/5944608281/2/8", "720":"https://t.me/c/5944608281/2/9" }
+    };
+    const target=links[part][quality];
     const tg=window.Telegram?.WebApp;
     if(tg?.openTelegramLink) tg.openTelegramLink(target);
     else window.location.href=target;
