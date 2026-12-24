@@ -425,7 +425,7 @@ watchButton.addEventListener("click",async event=>{
       body:JSON.stringify({command:selectedMesh.command})
     });
     const data=await response.json();
-    if(!response.ok)throw new Error(data.error||"Videoni yuborishda xatolik.");
+    if(!response.ok)throw new Error([data.error,data.detail].filter(Boolean).join(" — ")||"Videoni yuborishda xatolik.");
     watchButton.textContent=data.sent+" ta video yuborildi ✓";
   }catch(error){
     alert(error.message);
