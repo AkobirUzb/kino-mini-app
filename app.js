@@ -257,8 +257,7 @@ function addCosmicBackdrop(){
   const farGalaxies=new THREE.Group();
   const farSpecs=[
     [-112,62,-178,0x8050c4,105,72,.2],
-    [8,86,-205,0x326eb8,126,82,.19],
-    [128,34,-188,0xb04d8c,112,70,.17],
+    [8,86,-205,0x326eb8,126,82,.19],    [128,34,-188,0xb04d8c,112,70,.17],
     [-44,-82,-215,0x397eaa,118,76,.16],
     [112,-76,-232,0x7044aa,132,84,.15]
   ];
@@ -414,6 +413,18 @@ function openMovie(movie){
 watchButton.addEventListener("click",async event=>{
   event.preventDefault();
   if(!selectedMesh?.command||watchButton.classList.contains("disabled"))return;
+  // Venom videolari yopiq Telegram guruhidagi xabarlarda turadi.
+  // Bu yo‘l 3 GB fayllarni Worker orqali yuklab/yuborishni chetlab, Telegram xabarini ochadi.
+  if(selectedMesh.command==="/venom"){
+    const quality=window.confirm("1080p sifatini ochish uchun OK bosing. 720p uchun Cancel bosing.");
+    const target=quality
+      ? "https://t.me/c/5944608281/2/8"
+      : "https://t.me/c/5944608281/2/9";
+    const tg=window.Telegram?.WebApp;
+    if(tg?.openTelegramLink) tg.openTelegramLink(target);
+    else window.location.href=target;
+    return;
+  }
   const initData=window.Telegram?.WebApp?.initData||"";
   if(!initData){alert("Kino yuborish uchun Mini App’ni Telegram bot ichidan oching.");return}
   watchButton.textContent="YUBORILMOQDA…";
