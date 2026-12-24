@@ -96,7 +96,7 @@ export default {
     for (const fileId of fileIds) {
       const r = await fetch("https://api.telegram.org/bot" + env.TELEGRAM_BOT_TOKEN + "/sendVideo", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ chat_id: user.id, video: fileId })
+        body: JSON.stringify({ chat_id: user.id, video: fileId, protect_content: true })
       });
       const result = await r.json();
       if (!r.ok || !result.ok)
