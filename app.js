@@ -160,6 +160,58 @@ function addAtmosphere(parent,radius,color,opacity=.22){
   const glow=new THREE.Mesh(new THREE.SphereGeometry(radius*1.07,40,28),new THREE.MeshBasicMaterial({color,transparent:true,opacity,side:THREE.BackSide,blending:THREE.AdditiveBlending,depthWrite:false}));
   parent.add(glow);
 }
+
+function addDeepSpaceDecor(){
+  const deep=new THREE.Group();
+  const glow=makeGlowTexture("rgba(255,255,255,.72)","rgba(255,255,255,0)");
+  const clouds=[
+    [-104,48,-92,0x5338a8,54,34,.23],[-72,-58,-116,0x1c72a8,66,42,.2],
+    [-8,76,-126,0x8b3f9c,72,46,.2],[64,58,-112,0x2456a6,60,38,.2],
+    [112,-22,-96,0x873c83,58,42,.19],[88,-76,-128,0x246d91,72,46,.17],
+    [-118,-22,-78,0x6b438f,56,38,.18],[18,-88,-118,0x2b589c,74,44,.18],
+    [126,72,-138,0x315caa,66,42,.16],[-34,22,-145,0x7b3c8b,78,48,.16],
+    [42,-42,96,0x315eaa,64,40,.16],[-92,64,82,0x70418f,62,38,.15]
+  ];
+  clouds.forEach(([x,y,z,color,w,h,opacity])=>{
+    const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:glow,color,transparent:true,opacity,blending:THREE.AdditiveBlending,depthWrite:false}));
+    sprite.position.set(x,y,z);sprite.scale.set(w,h,1);deep.add(sprite);
+  });
+  const galaxyColors=[0x9dc7ff,0xe3b7ff,0xffc4a0,0x8de4e2,0xc9a8ff];
+  const centers=[[-118,12,-132],[104,38,-146],[-18,-96,-152],[132,-66,-120],[-82,88,-158]];
+  for(let g=0;g<centers.length;g++){
+    const positions=[],colors=[],center=centers[g],arms=3+(g%2),tint=new THREE.Color(galaxyColors[g]);
+    for(let i=0;i<520;i++){
+      const arm=i%arms,progress=Math.random(),angle=progress*Math.PI*5+arm*Math.PI*2/arms;
+      const radius=1.2+progress*12,spread=(Math.random()-.5)*(1.2+progress*2.8);
+      positions.push(center[0]+Math.cos(angle)*radius+Math.cos(angle+Math.PI/2)*spread,
+        center[1]+Math.sin(angle)*radius*.48+Math.sin(angle+Math.PI/2)*spread*.55,
+        center[2]+(Math.random()-.5)*2.4);
+      const c=tint.clone().multiplyScalar(.48+Math.random()*.72);colors.push(c.r,c.g,c.b);
+    }
+    const geo=new THREE.BufferGeometry();
+    geo.setAttribute("position",new THREE.Float32BufferAttribute(positions,3));
+    geo.setAttribute("color",new THREE.Float32BufferAttribute(colors,3));
+    deep.add(new THREE.Points(geo,new THREE.PointsMaterial({size:.22,vertexColors:true,transparent:true,opacity:.82,depthWrite:false,sizeAttenuation:true})));
+    const core=new THREE.Sprite(new THREE.SpriteMaterial({map:glow,color:galaxyColors[g],transparent:true,opacity:.34,blending:THREE.AdditiveBlending,depthWrite:false}));
+    core.position.set(center[0],center[1],center[2]);core.scale.set(17,12,1);deep.add(core);
+  }
+  const worlds=[
+    [-96,34,-74,0x9c5d43,2.5,0xd18c67],[-52,-72,-104,0x477fba,1.65,0x65b7e8],
+    [78,76,-86,0x8c6aa8,2.1,0xb18ad8],[118,-48,-72,0x9c754b,1.35,0],
+    [36,-104,-96,0x3c8c8a,1.8,0x62d8c8],[-132,-42,-112,0x8b6250,1.25,0]
+  ];
+  worlds.forEach(([x,y,z,color,r,atmo])=>{
+    const planet=new THREE.Mesh(new THREE.SphereGeometry(r,28,20),new THREE.MeshStandardMaterial({color,roughness:.94,metalness:.02}));
+    planet.position.set(x,y,z);deep.add(planet);
+    if(atmo){
+      const halo=new THREE.Mesh(new THREE.SphereGeometry(r*1.12,24,16),new THREE.MeshBasicMaterial({color:atmo,transparent:true,opacity:.16,side:THREE.BackSide,blending:THREE.AdditiveBlending,depthWrite:false}));
+      planet.add(halo);
+    }
+  });
+  scene.add(deep);
+  return deep;
+}
+
 function addCosmicBackdrop(){
   const system=new THREE.Group();system.position.set(-27,14,-38);system.scale.setScalar(2.8);scene.add(system);
   const sun=new THREE.Mesh(new THREE.SphereGeometry(2.4,64,48),new THREE.MeshBasicMaterial({color:0xffc36c}));
@@ -340,11 +392,12 @@ function addCosmicBackdrop(){
     nebula.position.set(x,y,z);nebula.scale.set(w,h,1);farGalaxies.add(nebula);
   });
   scene.add(farGalaxies);
-  cosmicBackdrop={system,orbiters,belt,asteroids,meteorItems,blackHole,disk,innerDisk,ship,lowerNebula};
+  const deepSpace=addDeepSpaceDecor();
+  cosmicBackdrop={system,orbiters,belt,asteroids,meteorItems,blackHole,disk,innerDisk,ship,lowerNebula,deepSpace};
 }
 function init3D(){
   scene=new THREE.Scene();scene.background=new THREE.Color("#101a35");
-  camera=new THREE.PerspectiveCamera(innerWidth<700?60:42,innerWidth/innerHeight,.1,140);if(innerWidth<700)targetZoom=5.8;camera.position.set(0,0,targetZoom);
+  camera=new THREE.PerspectiveCamera(innerWidth<700?60:42,innerWidth/innerHeight,.1,360);if(innerWidth<700)targetZoom=5.8;camera.position.set(0,0,targetZoom);
   renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:"high-performance"});
   renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;stage.appendChild(renderer.domElement);
   scene.add(new THREE.AmbientLight(0x9eb8df,1.4));
