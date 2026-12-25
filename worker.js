@@ -394,7 +394,7 @@ export default {
       }
 
       // PIN / UNPIN A MOVIE TO A TERRITORY
-      const planetMatch = url.pathname.match(/^\\/movies\\/(\\d+)\\/planet$/);
+      const planetMatch = url.pathname.match(/^\/movies\/(\d+)\/planet$/);
 
       if (planetMatch && request.method === "PUT") {
         const movieId = Number(planetMatch[1]);
