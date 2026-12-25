@@ -727,7 +727,7 @@ function onPointerMove(e){
     const zoomInProgress=THREE.MathUtils.clamp(
       (Math.log(DEFAULT_ZOOM)-Math.log(zoomRadius))/(Math.log(DEFAULT_ZOOM)-Math.log(MIN_ZOOM)),0,1
     );
-    const sensitivityPercent=100-(99.9*zoomInProgress);
+    const sensitivityPercent=100-(90*zoomInProgress); // Yaqin zoomda minimum 10%.
     const dragSensitivity=.0052*(sensitivityPercent/100);
     cameraYaw-=dx*dragSensitivity;
     cameraPitch=THREE.MathUtils.clamp(cameraPitch+dy*dragSensitivity,-1.45,1.45);
