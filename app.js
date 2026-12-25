@@ -424,12 +424,11 @@ function init3D(){
   cosmicClock = new THREE.Clock();
   addMovieTiles();
   createPlanetMap();
-  globe.visible=false; // Galaktika boshida kino shari bir kadrga chaqnab ko‘rinmasin.
   planetBackButton=createPlanetBackButton();
   renderer.domElement.addEventListener("pointerdown",onPointerDown);
   renderer.domElement.addEventListener("pointermove",onPointerMove);
   renderer.domElement.addEventListener("pointerup",onPointerUp);
-  renderer.domElement.addEventListener("pointercancel",onPointerCancel);
+  renderer.domElement.addEventListener("pointercancel",onPointerUp);
   renderer.domElement.addEventListener("wheel",onWheel,{passive:false});
   animate();
 }
@@ -521,20 +520,18 @@ function createPlanetMap(){
 }
 function enterPlanet(planet){
   if(viewMode!=="galaxy")return;
-  const destination=planetMeshes.find(m=>m.userData.planet.slug===planet.slug);
-  if(!destination){console.warn("Sayyora sahnada topilmadi:",planet.slug);return;}
+  activePlanet=planet;viewMode="flight";targetZoom=11.5;
   returnCamera={position:camera.position.clone(),focus:cameraFocus.clone(),zoom:targetZoom,yaw:cameraYaw,pitch:cameraPitch};
+  const destination=planetMeshes.find(m=>m.userData.planet.slug===planet.slug);
+  if(!destination)return;
   const world=destination.getWorldPosition(new THREE.Vector3());
-  activePlanet=planet;
-  viewMode="flight";
-  targetZoom=11.5;
   targetFocus.copy(world);
   flightTarget={position:world.clone().add(new THREE.Vector3(0,0,11.5)),focus:world.clone()};
   planetMeshes.forEach(m=>m.visible=false);
   globe.position.copy(world);
   globe.visible=true;
   addMovieTiles();
-  planetBackButton.style.display="none";
+  planetBackButton.style.display="block";
   hint.textContent=planet.movie_count>0?planet.name+" · Kino Sharini aylantiring":"Tez orada · "+planet.name;
   if(!planet.movie_ids?.length){
     const empty=document.createElement("div");empty.id="emptyPlanetNotice";empty.textContent="TEZ ORADA";
@@ -543,7 +540,7 @@ function enterPlanet(planet){
   }
 }
 function exitPlanet(){
-  if(viewMode!=="planet"||!returnCamera)return;
+  if(viewMode==="galaxy"||!returnCamera)return;
   viewMode="return";flightTarget={position:returnCamera.position.clone(),focus:returnCamera.focus.clone()};
   activePlanet=null;targetZoom=26;globe.position.set(0,0,0);addMovieTiles();
   planetMeshes.forEach(m=>m.visible=true);
@@ -594,11 +591,6 @@ function onPointerUp(e){
   if(wasSingle&&!pointerMoved){if(viewMode==="galaxy")pickPlanet(e);else if(viewMode==="planet")pickMovie(e)}
   pointerMoved=false;
 }
-function onPointerCancel(e){
-  pointers.delete(e.pointerId);
-  if(pointers.size<2)pinchStart=0;
-  pointerMoved=false;
-}
 function onWheel(e){e.preventDefault();targetZoom=THREE.MathUtils.clamp(targetZoom+e.deltaY*.008,innerWidth<700?4.62:4.62,innerWidth<700?30:24)}
 function pickMovie(e){
   const rect=renderer.domElement.getBoundingClientRect();pointerNdc.x=((e.clientX-rect.left)/rect.width)*2-1;pointerNdc.y=-((e.clientY-rect.top)/rect.height)*2+1;
@@ -613,7 +605,7 @@ function animate(){
     camera.lookAt(cameraFocus);
     if(camera.position.distanceTo(flightTarget.position)<.12 && cameraFocus.distanceTo(flightTarget.focus)<.12){
       camera.position.copy(flightTarget.position);cameraFocus.copy(flightTarget.focus);
-      if(viewMode==="flight"){viewMode="planet";planetBackButton.style.display="block";}
+      if(viewMode==="flight")viewMode="planet";
       else if(viewMode==="return"){viewMode="galaxy";returnCamera=null}
       flightTarget=null;
     }
@@ -825,7 +817,7 @@ document.querySelector("#closeDetail").addEventListener("click",closeMovie);
 document.querySelector("#backButton").addEventListener("click",closeMovie);
 detailBackdrop.addEventListener("click",e=>{if(e.target===detailBackdrop)closeMovie()});
 window.addEventListener("keydown",e=>{if(e.key==="Escape"){closeMenu();closeMovie()}});
-window.addEventListener("resize",()=>{if(!renderer)return;camera.aspect=innerWidth/innerHeight;camera.fov=innerWidth<700?60:42;camera.updateProjectionMatrix();if(innerWidth<700&&viewMode==="galaxy")targetZoom=Math.min(targetZoom,26);renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.6))});
+window.addEventListener("resize",()=>{if(!renderer)return;camera.aspect=innerWidth/innerHeight;camera.fov=innerWidth<700?60:42;camera.updateProjectionMatrix();if(innerWidth<700)targetZoom=Math.min(targetZoom,5.8);renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.6))});
 
 async function start(){
   try{
