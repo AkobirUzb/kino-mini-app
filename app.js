@@ -126,7 +126,14 @@ function buildMovieTerritoryPlacements(allMovies){
     const region=BATTLEWORLD_REGIONS.find(item=>item.slug===slug);
     const points=generateTerritoryMoviePoints(region,group.length);
     group.forEach((movie,index)=>{
-      const point=points[index]||region.center,key=String(movie.id??movie.command??movie.title);
+      const key=String(movie.id??movie.command??movie.title);
+      let saved=movie.globe_position;
+      if(typeof saved==="string"){try{saved=JSON.parse(saved)}catch{saved=null}}
+      if(saved&&Number.isFinite(Number(saved.x))&&Number.isFinite(Number(saved.y))&&Number.isFinite(Number(saved.z))){
+        const stored=new THREE.Vector3(Number(saved.x),Number(saved.y),Number(saved.z));
+        if(stored.lengthSq()>.0001){placements.set(key,stored.normalize());return;}
+      }
+      const point=points[index]||region.center;
       placements.set(key,battleworldPointToNormal(point.x,point.y));
     });
   });
