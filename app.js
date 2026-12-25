@@ -692,8 +692,10 @@ function onPointerMove(e){
   const dx=e.clientX-previous.x,dy=e.clientY-previous.y;
   if(Math.abs(dx)+Math.abs(dy)>6)pointerMoved=true;
   if(!document.body.classList.contains("menu-open")&&!detailBackdrop.classList.contains("open")){
-    cameraYaw-=dx*.0052;
-    cameraPitch=THREE.MathUtils.clamp(cameraPitch+dy*.0052,-1.45,1.45);
+    const zoomSensitivity=THREE.MathUtils.clamp(camera.position.length()/100,.25,1);
+    const dragSensitivity=.0032*zoomSensitivity;
+    cameraYaw-=dx*dragSensitivity;
+    cameraPitch=THREE.MathUtils.clamp(cameraPitch+dy*dragSensitivity,-1.45,1.45);
   }
   lastX=e.clientX;lastY=e.clientY;
 }
