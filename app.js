@@ -34,7 +34,7 @@ const pointerNdc = new THREE.Vector2();
 const movieMeshes = [];
 const categoryNames = ["Barchasi","Marvel","Action","Comedy","Other"];
 const colors = {Marvel:"#426ca6",Action:"#a34c3c",Comedy:"#9a7541",Other:"#4d7771"};
-const MIN_ZOOM=17.5,MAX_ZOOM=500000;
+const MIN_ZOOM=14.3,MAX_ZOOM=500000;
 
 const BATTLEWORLD_MAP_SIZE={width:2048,height:1024};
 const BATTLEWORLD_TERRITORY_DEFS=[
