@@ -367,7 +367,7 @@ function addDistantSystems(){
 }
 
 function addCosmicBackdrop(){
-  const system=new THREE.Group();system.position.set(-27,14,-38);system.scale.setScalar(2.8);scene.add(system);
+  const system=new THREE.Group();system.position.set(-54,28,-76);system.scale.setScalar(2.8);scene.add(system);
   const sun=new THREE.Mesh(new THREE.SphereGeometry(2.4,64,48),new THREE.MeshBasicMaterial({color:0xffc36c}));
   system.add(sun);
   const sunGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:makeGlowTexture("rgba(255,224,165,.95)","rgba(255,115,35,0)"),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
