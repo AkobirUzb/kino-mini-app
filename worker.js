@@ -461,6 +461,16 @@ export default {
           return json({ error: "Kino ID noto‘g‘ri." }, 400);
         }
         const body = await request.json();
+        if (body && body.reset === true) {
+          const result = await env.DB.prepare(
+            "UPDATE movies SET globe_position = '{}', updated_at = CURRENT_TIMESTAMP WHERE id = ?"
+          ).bind(movieId).run();
+          if (!result.meta?.changes) {
+            const exists = await env.DB.prepare("SELECT id FROM movies WHERE id = ?").bind(movieId).first();
+            if (!exists) return json({ error: "Kino topilmadi." }, 404);
+          }
+          return json({ ok: true, id: movieId, globe_position: {} });
+        }
         const point = body && body.position;
         if (!point || typeof point !== "object" || Array.isArray(point) ||
             !Number.isFinite(Number(point.x)) ||
