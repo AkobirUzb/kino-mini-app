@@ -335,7 +335,16 @@ export default {
           `SELECT
              id, title, command, category, description,
              release_year, poster_url, banner_shape,
-             polygon_points, crop_settings, sort_order, is_active
+             polygon_points, crop_settings, sort_order, is_active,
+             (SELECT p.id FROM movie_planets mp JOIN planets p ON p.id = mp.planet_id
+              WHERE mp.movie_id = movies.id AND mp.relation_type = 'primary' AND p.is_active = 1
+              ORDER BY p.sort_order, p.id LIMIT 1) AS planet_id,
+             (SELECT p.slug FROM movie_planets mp JOIN planets p ON p.id = mp.planet_id
+              WHERE mp.movie_id = movies.id AND mp.relation_type = 'primary' AND p.is_active = 1
+              ORDER BY p.sort_order, p.id LIMIT 1) AS planet_slug,
+             (SELECT p.name FROM movie_planets mp JOIN planets p ON p.id = mp.planet_id
+              WHERE mp.movie_id = movies.id AND mp.relation_type = 'primary' AND p.is_active = 1
+              ORDER BY p.sort_order, p.id LIMIT 1) AS planet_name
            FROM movies
            WHERE is_active = 1
            ORDER BY sort_order, id`
@@ -382,6 +391,67 @@ export default {
       // ADMIN AUTHENTICATION
       if (!await requireAdmin(request, env)) {
         return json({ error: "Admin login talab qilinadi." }, 401);
+      }
+
+      // PIN / UNPIN A MOVIE TO A TERRITORY
+      const planetMatch = url.pathname.match(/^\/movies\/(\d+)\/planet$/);
+
+      if (planetMatch && request.method === "PUT") {
+        const movieId = Number(planetMatch[1]);
+        const body = await request.json();
+
+        const movieExists = await env.DB.prepare(
+          "SELECT id FROM movies WHERE id = ?"
+        )
+          .bind(movieId)
+          .first();
+
+        if (!movieExists) {
+          return json({ error: "Kino topilmadi." }, 404);
+        }
+
+        if (body.planet_id === null) {
+          await env.DB.prepare(
+            "DELETE FROM movie_planets WHERE movie_id = ? AND relation_type = 'primary'"
+          )
+            .bind(movieId)
+            .run();
+
+          return json({ ok: true, pinned: false, movie_id: movieId });
+        }
+
+        const planetId = Number(body.planet_id);
+        if (!Number.isSafeInteger(planetId) || planetId <= 0) {
+          return json({ error: "Davlat ID noto‘g‘ri." }, 400);
+        }
+
+        const planet = await env.DB.prepare(
+          "SELECT id, slug, name FROM planets WHERE id = ? AND is_active = 1"
+        )
+          .bind(planetId)
+          .first();
+
+        if (!planet) {
+          return json({ error: "Tanlangan davlat topilmadi." }, 404);
+        }
+
+        await env.DB.batch([
+          env.DB.prepare(
+            "DELETE FROM movie_planets WHERE movie_id = ? AND relation_type = 'primary'"
+          ).bind(movieId),
+          env.DB.prepare(
+            "INSERT INTO movie_planets (movie_id, planet_id, relation_type) VALUES (?, ?, 'primary') ON CONFLICT(movie_id, planet_id) DO UPDATE SET relation_type = 'primary'"
+          ).bind(movieId, planetId)
+        ]);
+
+        return json({
+          ok: true,
+          pinned: true,
+          movie_id: movieId,
+          planet_id: planet.id,
+          planet_slug: planet.slug,
+          planet_name: planet.name
+        });
       }
 
       // ADD MOVIE
