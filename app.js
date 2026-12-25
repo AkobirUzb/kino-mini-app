@@ -125,16 +125,18 @@ function buildMovieTerritoryPlacements(allMovies){
   groups.forEach((group,slug)=>{
     const region=BATTLEWORLD_REGIONS.find(item=>item.slug===slug);
     const points=generateTerritoryMoviePoints(region,group.length);
+    // Ko‘p kino qo‘shilgan hududda bannerlar mutanosib kichrayadi; hudud va saqlangan koordinatalar o‘zgarmaydi.
+    const densityScale=Math.max(0.65,Math.min(1,Math.sqrt(20/group.length)));
     group.forEach((movie,index)=>{
       const key=String(movie.id??movie.command??movie.title);
       let saved=movie.globe_position;
       if(typeof saved==="string"){try{saved=JSON.parse(saved)}catch{saved=null}}
       if(saved&&Number.isFinite(Number(saved.x))&&Number.isFinite(Number(saved.y))&&Number.isFinite(Number(saved.z))){
         const stored=new THREE.Vector3(Number(saved.x),Number(saved.y),Number(saved.z));
-        if(stored.lengthSq()>.0001){placements.set(key,stored.normalize());return;}
+        if(stored.lengthSq()>.0001){placements.set(key,{normal:stored.normalize(),scale:densityScale});return;}
       }
       const point=points[index]||region.center;
-      placements.set(key,battleworldPointToNormal(point.x,point.y));
+      placements.set(key,{normal:battleworldPointToNormal(point.x,point.y),scale:densityScale});
     });
   });
   return placements;
@@ -578,7 +580,9 @@ function addMovieTiles(){
   const count=visible.length;
   visible.forEach((movie,i)=>{
     const key=String(movie.id??movie.command??movie.title);
-    let normal=placements.get(key);
+    const placement=placements.get(key);
+    let normal=placement?.normal;
+    const tileScale=placement?.scale||1;
     if(!normal){
       const originalIndex=Math.max(0,movies.indexOf(movie));
       const y=1-2*(originalIndex+.5)/Math.max(movies.length,1),radius=Math.sqrt(1-y*y),theta=originalIndex*Math.PI*(3-Math.sqrt(5));
@@ -586,14 +590,14 @@ function addMovieTiles(){
     }
     const position=normal.clone().multiplyScalar(9.88);
     const material=new THREE.MeshBasicMaterial({map:makePosterTexture(movie,i),side:THREE.DoubleSide,transparent:true});
-    const mesh=new THREE.Mesh(new THREE.PlaneGeometry(.32,.2016),material);
+    const mesh=new THREE.Mesh(new THREE.PlaneGeometry(.32*tileScale,.2016*tileScale),material);
     if(movie.poster_url){
       const loader=new THREE.TextureLoader();loader.setCrossOrigin("anonymous");
       loader.load(movie.poster_url,texture=>{
         texture.colorSpace=THREE.SRGBColorSpace;
         const imageWidth=texture.image?.naturalWidth||texture.image?.width||1;
         const imageHeight=texture.image?.naturalHeight||texture.image?.height||1;
-        const aspect=imageWidth/imageHeight,maxSide=.32;
+        const aspect=imageWidth/imageHeight,maxSide=.32*tileScale;
         const tileWidth=aspect>=1?maxSide:maxSide*aspect,tileHeight=aspect>=1?maxSide/aspect:maxSide;
         mesh.geometry.dispose();mesh.geometry=new THREE.PlaneGeometry(tileWidth,tileHeight);
         const crop=movie.crop_settings||{},zoom=THREE.MathUtils.clamp(Number(crop.zoom)||1,1,3);
