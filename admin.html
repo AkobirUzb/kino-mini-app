@@ -128,6 +128,7 @@ $('addPoint').onclick=()=>{if(mode!=='custom')setMode('custom');let best=0,dist=
 $('exportBtn').onclick=()=>{let blob=new Blob([JSON.stringify({movies:items},null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='kino-shari-movies.json';a.click();URL.revokeObjectURL(a.href)};
 async function loadMovies(){
   try{
+    const selectedMovieId=selected>=0?items[selected]?.id:null;
     let r=await fetch(API+'/movies'),d=await r.json();
     if(!r.ok)throw new Error(d.error||'API xatosi');
     items=(d.movies||[]).map(m=>({...fresh(),...m,polygon_points:Array.isArray(m.polygon_points)?m.polygon_points:JSON.parse(m.polygon_points||'[]'),crop_settings:typeof m.crop_settings==='object'?m.crop_settings:JSON.parse(m.crop_settings||'{}')}));
@@ -142,8 +143,10 @@ async function loadMovies(){
       const planet=territoryByMovie.get(String(movie.id));
       return planet?{...movie,planet_id:planet.id,planet_slug:planet.slug,planet_name:planet.name}:movie;
     });
+    items.sort((a,b)=>String(a.title||'').localeCompare(String(b.title||''),'uz',{sensitivity:'base',numeric:true}));
+    selected=selectedMovieId==null?-1:items.findIndex(movie=>String(movie.id)===String(selectedMovieId));
     renderPlanetOptions();renderList();if(selected>=0)updateGlobePointFromMovie();
-    if(selected>=items.length){selected=-1;fields(fresh())}else if(selected>=0){fields(items[selected])}
+    if(selected<0&&selectedMovieId!=null){fields(fresh())}else if(selected>=0){fields(items[selected])}
     $('connectionNotice').innerHTML='<b>Ulanish:</b> D1 bazadan '+items.length+' ta kino va '+planets.length+' ta davlat yuklandi. '+(token?'Admin sessiyasi mavjud.':'Saqlash uchun admin login kerak.');
   }catch(e){$('connectionNotice').textContent='API bilan bog‘lanishda xato: '+e.message}
 }
