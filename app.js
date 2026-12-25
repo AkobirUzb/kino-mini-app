@@ -862,36 +862,7 @@ watchButton.addEventListener("click",async event=>{
   event.preventDefault();
   if(!selectedMesh?.command||watchButton.classList.contains("disabled"))return;
   const initData=window.Telegram?.WebApp?.initData||"";
-  if(!initData){alert("Guruh a’zoligini tekshirish uchun Mini App’ni Telegram bot ichidan oching.");return}
-  watchButton.textContent="A’ZOLIK TEKSHIRILMOQDA…";
-  watchButton.classList.add("disabled");
-  let membership;
-  try{
-    const checkResponse=await fetch("https://qasoskorlar-bot-api.akobir-orolov2010.workers.dev/check-subscription",{
-      method:"POST",
-      headers:{"Content-Type":"application/json","X-Telegram-Init-Data":initData},
-      body:"{}"
-    });
-    const checkData=await checkResponse.json();
-    if(!checkResponse.ok)throw new Error(checkData.error||"A’zolikni tekshirib bo‘lmadi.");
-    membership=checkData;
-  }catch(error){
-    alert(error.message);
-    watchButton.textContent="▶ TOMOSHA QILISH";
-    watchButton.classList.remove("disabled");
-    return;
-  }
-  watchButton.classList.remove("disabled");
-  watchButton.textContent="▶ TOMOSHA QILISH";
-  if(!membership.is_member){
-    const openGroup=confirm("Kinolarni tomosha qilish uchun avval Kino Shari guruhiga a’zo bo‘ling. Guruhni ochamizmi?");
-    if(openGroup){
-      const tg=window.Telegram?.WebApp;
-      if(tg?.openTelegramLink)tg.openTelegramLink(membership.join_url||"https://t.me/+laOLxjPxHHg2NzMy");
-      else window.location.href=membership.join_url||"https://t.me/+laOLxjPxHHg2NzMy";
-    }
-    return;
-  }
+  if(!initData){alert("Mini App’ni Telegram bot ichidan oching.");return}
   // Venom videolari yopiq Telegram guruhidagi xabarlarda turadi.
   // Bu yo‘l 3 GB fayllarni Worker orqali yuklab/yuborishni chetlab, Telegram xabarini ochadi.
   if(selectedMesh.command==="/venom"){
