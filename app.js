@@ -73,6 +73,66 @@ function battleworldPointToNormal(x,y){
   return new THREE.Vector3(-Math.sin(theta)*Math.cos(phi),Math.cos(theta),Math.sin(theta)*Math.sin(phi)).normalize();
 }
 
+function haltonSequence(index,base){
+  let result=0,fraction=1/base;
+  while(index>0){result+=fraction*(index%base);index=Math.floor(index/base);fraction/=base;}
+  return result;
+}
+function getMovieTerritorySlug(movie){
+  const explicit=movie.planet_slug||movie.planetSlug||movie.territory_slug;
+  const raw=String(explicit||movie.category||"").trim().toLowerCase();
+  const slug=raw.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+  const aliases={"sehrgarlik":"magic","universal-pictures":"universal","disney":"disney-animation","disney-animation-studios":"disney-animation","warner-bros-pictures":"warner-bros"};
+  const normalized=aliases[slug]||slug;
+  return BATTLEWORLD_REGIONS.some(region=>region.slug===normalized)?normalized:null;
+}
+function generateTerritoryMoviePoints(region,count){
+  if(!count)return [];
+  const xs=region.points.map(point=>point[0]),ys=region.points.map(point=>point[1]);
+  const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
+  const horizontalScale=Math.max(.25,Math.sin(Math.PI*region.center[1]/BATTLEWORLD_MAP_SIZE.height));
+  for(const minDistance of [18,16,14,12]){
+    const points=[],buckets=new Map(),limit=Math.max(800,count*420);
+    for(let n=1;n<=limit&&points.length<count;n++){
+      const x=minX+haltonSequence(n,2)*(maxX-minX),y=minY+haltonSequence(n,3)*(maxY-minY);
+      if(!isPointInBattleworldRegion(x,y,region))continue;
+      const px=x*horizontalScale,gx=Math.floor(px/minDistance),gy=Math.floor(y/minDistance);
+      let crowded=false;
+      for(let ox=-1;ox<=1&&!crowded;ox++)for(let oy=-1;oy<=1&&!crowded;oy++){
+        const nearby=buckets.get((gx+ox)+":"+(gy+oy))||[];
+        if(nearby.some(point=>Math.hypot(px-point.px,y-point.y)<minDistance))crowded=true;
+      }
+      if(crowded)continue;
+      const point={x,y,px};points.push(point);
+      const key=gx+":"+gy;if(!buckets.has(key))buckets.set(key,[]);buckets.get(key).push(point);
+    }
+    if(points.length===count)return points;
+  }
+  const points=[],limit=Math.max(2000,count*900);
+  for(let n=1;n<=limit&&points.length<count;n++){
+    const x=minX+haltonSequence(n,2)*(maxX-minX),y=minY+haltonSequence(n,3)*(maxY-minY);
+    if(isPointInBattleworldRegion(x,y,region))points.push({x,y});
+  }
+  return points;
+}
+function buildMovieTerritoryPlacements(allMovies){
+  const groups=new Map();
+  allMovies.forEach(movie=>{
+    const slug=getMovieTerritorySlug(movie);if(!slug)return;
+    if(!groups.has(slug))groups.set(slug,[]);groups.get(slug).push(movie);
+  });
+  const placements=new Map();
+  groups.forEach((group,slug)=>{
+    const region=BATTLEWORLD_REGIONS.find(item=>item.slug===slug);
+    const points=generateTerritoryMoviePoints(region,group.length);
+    group.forEach((movie,index)=>{
+      const point=points[index]||region.center,key=String(movie.id??movie.command??movie.title);
+      placements.set(key,battleworldPointToNormal(point.x,point.y));
+    });
+  });
+  return placements;
+}
+
 function makePosterTexture(movie,index){
   const canvas=document.createElement("canvas");canvas.width=512;canvas.height=320;
   const ctx=canvas.getContext("2d");
@@ -506,35 +566,36 @@ function init3D(){
 
 function addMovieTiles(){
   movieMeshes.forEach(m=>{globe.remove(m);m.material.map?.dispose();m.material.dispose();m.geometry.dispose()});movieMeshes.length=0;
+  const placements=buildMovieTerritoryPlacements(movies);
   const visible=movies.filter(m=>(activeCategory==="Barchasi"||m.category===activeCategory)&&m.title.toLowerCase().includes(searchInput.value.trim().toLowerCase()));
   const count=visible.length;
   visible.forEach((movie,i)=>{
-    const y=1-2*(i+.5)/Math.max(count,1),radius=Math.sqrt(1-y*y),theta=i*Math.PI*(3-Math.sqrt(5));
-    const normal=new THREE.Vector3(Math.cos(theta)*radius,y,Math.sin(theta)*radius);
+    const key=String(movie.id??movie.command??movie.title);
+    let normal=placements.get(key);
+    if(!normal){
+      const originalIndex=Math.max(0,movies.indexOf(movie));
+      const y=1-2*(originalIndex+.5)/Math.max(movies.length,1),radius=Math.sqrt(1-y*y),theta=originalIndex*Math.PI*(3-Math.sqrt(5));
+      normal=new THREE.Vector3(Math.cos(theta)*radius,y,Math.sin(theta)*radius);
+    }
     const position=normal.clone().multiplyScalar(9.88);
     const material=new THREE.MeshBasicMaterial({map:makePosterTexture(movie,i),side:THREE.DoubleSide,transparent:true});
-    const mesh=new THREE.Mesh(new THREE.PlaneGeometry(.42,.2652),material);
+    const mesh=new THREE.Mesh(new THREE.PlaneGeometry(.32,.2016),material);
     if(movie.poster_url){
       const loader=new THREE.TextureLoader();loader.setCrossOrigin("anonymous");
       loader.load(movie.poster_url,texture=>{
         texture.colorSpace=THREE.SRGBColorSpace;
-        // Posterning asl nisbatini saqlash: landscape, portrait yoki square.
         const imageWidth=texture.image?.naturalWidth||texture.image?.width||1;
         const imageHeight=texture.image?.naturalHeight||texture.image?.height||1;
-        const aspect=imageWidth/imageHeight;
-        const maxSide=.42;
-        const tileWidth=aspect>=1?maxSide:maxSide*aspect;
-        const tileHeight=aspect>=1?maxSide/aspect:maxSide;
-        mesh.geometry.dispose();
-        mesh.geometry=new THREE.PlaneGeometry(tileWidth,tileHeight);
-        const crop=movie.crop_settings||{};const zoom=THREE.MathUtils.clamp(Number(crop.zoom)||1,1,3);
+        const aspect=imageWidth/imageHeight,maxSide=.32;
+        const tileWidth=aspect>=1?maxSide:maxSide*aspect,tileHeight=aspect>=1?maxSide/aspect:maxSide;
+        mesh.geometry.dispose();mesh.geometry=new THREE.PlaneGeometry(tileWidth,tileHeight);
+        const crop=movie.crop_settings||{},zoom=THREE.MathUtils.clamp(Number(crop.zoom)||1,1,3);
         texture.repeat.set(1/zoom,1/zoom);
         texture.offset.set((1-1/zoom)*(0.5+(Number(crop.x)||0)/200),(1-1/zoom)*(0.5+(Number(crop.y)||0)/200));
         material.map?.dispose();material.map=texture;material.needsUpdate=true;
       },undefined,err=>console.warn("Poster yuklanmadi:",movie.title,err));
     }
     mesh.position.copy(position);
-    // Poster yuzasi sfera normaliga qaraydi, yuqori qirrasi esa global shimol tomonga yo'naladi.
     const posterUp=new THREE.Vector3(0,1,0);
     if(Math.abs(normal.dot(posterUp))>0.98)posterUp.set(0,0,1);
     const posterX=new THREE.Vector3().crossVectors(posterUp,normal).normalize();
