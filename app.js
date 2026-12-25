@@ -35,6 +35,44 @@ const categoryNames = ["Barchasi","Marvel","Action","Comedy","Other"];
 const colors = {Marvel:"#426ca6",Action:"#a34c3c",Comedy:"#9a7541",Other:"#4d7771"};
 const MIN_ZOOM=14.3,MAX_ZOOM=500000;
 
+const BATTLEWORLD_MAP_SIZE={width:2048,height:1024};
+const BATTLEWORLD_TERRITORY_DEFS=[
+  {slug:"marvel",name:"MARVEL",kind:"UNIVERSE",center:[256,230],color:"#7e3546",edge:"#f0a0a0"},
+  {slug:"dc",name:"DC",kind:"UNIVERSE",center:[768,230],color:"#285b91",edge:"#9ac9ff"},
+  {slug:"fantasy",name:"FANTASY",kind:"GENRE",center:[1280,230],color:"#60458d",edge:"#c2a7ff"},
+  {slug:"magic",name:"SEHRGARLIK",kind:"GENRE",center:[1792,230],color:"#704c9e",edge:"#d3a8ff"},
+  {slug:"horror",name:"HORROR",kind:"GENRE",center:[256,512],color:"#713b4b",edge:"#e59aaa"},
+  {slug:"sci-fi",name:"SCI-FI",kind:"GENRE",center:[768,512],color:"#276d79",edge:"#91e4ed"},
+  {slug:"action",name:"ACTION",kind:"GENRE",center:[1280,512],color:"#8b5935",edge:"#f3bd83"},
+  {slug:"adventure",name:"ADVENTURE",kind:"GENRE",center:[1792,512],color:"#426d50",edge:"#a9e2ae"},
+  {slug:"disney-animation",name:"DISNEY ANIMATION",kind:"STUDIO",center:[256,794],color:"#876b36",edge:"#f3d38d"},
+  {slug:"pixar",name:"PIXAR",kind:"STUDIO",center:[768,794],color:"#386c73",edge:"#9be2e9"},
+  {slug:"universal",name:"UNIVERSAL",kind:"STUDIO",center:[1280,794],color:"#465a82",edge:"#b0c7ff"},
+  {slug:"warner-bros",name:"WARNER BROS.",kind:"STUDIO",center:[1792,794],color:"#58616e",edge:"#c7d3e3"}
+];
+const BATTLEWORLD_TERRITORY_SHAPE=[[-208,-16],[-178,-78],[-105,-106],[-18,-92],[72,-112],[164,-82],[208,-14],[180,58],[106,98],[12,92],[-78,110],[-170,68]];
+const BATTLEWORLD_REGIONS=BATTLEWORLD_TERRITORY_DEFS.map((region,index)=>{
+  const [cx,cy]=region.center,angle=((index%3)-1)*.055;
+  const sx=1+((index%4)-1.5)*.018,sy=1+((index%3)-1)*.035;
+  const cos=Math.cos(angle),sin=Math.sin(angle);
+  const points=BATTLEWORLD_TERRITORY_SHAPE.map(([x,y])=>{
+    const px=x*sx,py=y*sy;return [cx+px*cos-py*sin,cy+px*sin+py*cos];
+  });
+  return {...region,points};
+});
+function isPointInBattleworldRegion(x,y,region){
+  let inside=false;
+  for(let i=0,j=region.points.length-1;i<region.points.length;j=i++){
+    const [xi,yi]=region.points[i],[xj,yj]=region.points[j];
+    if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)inside=!inside;
+  }
+  return inside;
+}
+function battleworldPointToNormal(x,y){
+  const u=x/BATTLEWORLD_MAP_SIZE.width,theta=Math.PI*y/BATTLEWORLD_MAP_SIZE.height,phi=Math.PI*2*u;
+  return new THREE.Vector3(-Math.sin(theta)*Math.cos(phi),Math.cos(theta),Math.sin(theta)*Math.sin(phi)).normalize();
+}
+
 function makePosterTexture(movie,index){
   const canvas=document.createElement("canvas");canvas.width=512;canvas.height=320;
   const ctx=canvas.getContext("2d");
@@ -159,27 +197,32 @@ function makePlanetSurface(seed,base,accent){
 }
 
 function makeBattleworldTexture(){
-  const canvas=document.createElement("canvas");canvas.width=2048;canvas.height=1024;
+  const canvas=document.createElement("canvas");canvas.width=BATTLEWORLD_MAP_SIZE.width;canvas.height=BATTLEWORLD_MAP_SIZE.height;
   const ctx=canvas.getContext("2d");
-  const ocean=ctx.createLinearGradient(0,0,2048,1024);ocean.addColorStop(0,"#102b43");ocean.addColorStop(.5,"#091b31");ocean.addColorStop(1,"#14283d");
-  ctx.fillStyle=ocean;ctx.fillRect(0,0,2048,1024);
-  for(let x=0;x<=2048;x+=128){ctx.strokeStyle="rgba(120,180,220,.075)";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,1024);ctx.stroke()}
-  for(let y=0;y<=1024;y+=128){ctx.strokeStyle="rgba(120,180,220,.075)";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(2048,y);ctx.stroke()}
+  const ocean=ctx.createLinearGradient(0,0,canvas.width,canvas.height);
+  ocean.addColorStop(0,"#102b43");ocean.addColorStop(.5,"#091b31");ocean.addColorStop(1,"#14283d");
+  ctx.fillStyle=ocean;ctx.fillRect(0,0,canvas.width,canvas.height);
+  for(let x=0;x<=canvas.width;x+=128){ctx.strokeStyle="rgba(120,180,220,.065)";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,canvas.height);ctx.stroke()}
+  for(let y=0;y<=canvas.height;y+=128){ctx.strokeStyle="rgba(120,180,220,.065)";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(canvas.width,y);ctx.stroke()}
   let seed=73021;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
-  for(let i=0;i<900;i++){const x=rand()*2048,y=rand()*1024,r=rand()*1.7+.35;ctx.fillStyle="rgba(190,220,255,"+(rand()*.22)+")";ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill()}
-  const regions=[
-    {name:"MARVEL",color:"#7e3546",edge:"#f0a0a0",label:[480,480],points:[[110,330],[190,250],[310,220],[390,150],[510,175],[575,255],[690,270],[755,365],[715,455],[770,535],[700,625],[610,650],[560,760],[430,790],[350,720],[260,740],[205,650],[130,610],[155,500],[90,430]]},
-    {name:"DC",color:"#285b91",edge:"#9ac9ff",label:[998,470],points:[[704,260],[767,195],[854,225],[907,155],[984,205],[1050,190],[1110,270],[1201,255],[1257,340],[1222,430],[1271,520],[1215,610],[1138,625],[1089,720],[998,690],[935,760],[858,690],[781,710],[728,620],[760,525],[690,445],[732,355]]}
-  ];
-  regions.forEach(region=>{
-    ctx.save();ctx.shadowColor=region.edge;ctx.shadowBlur=24;ctx.beginPath();
+  for(let i=0;i<1100;i++){const x=rand()*canvas.width,y=rand()*canvas.height,r=rand()*1.7+.35;ctx.fillStyle="rgba(190,220,255,"+(rand()*.2)+")";ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill()}
+  BATTLEWORLD_REGIONS.forEach(region=>{
+    ctx.save();ctx.shadowColor=region.edge;ctx.shadowBlur=20;ctx.beginPath();
     region.points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();
-    ctx.fillStyle=region.color;ctx.globalAlpha=.92;ctx.fill();ctx.globalAlpha=1;ctx.lineWidth=13;ctx.strokeStyle=region.edge;ctx.stroke();
-    ctx.shadowBlur=0;ctx.lineWidth=3;ctx.strokeStyle="rgba(255,255,255,.58)";ctx.stroke();
-    ctx.font="900 66px Arial";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillStyle="rgba(5,12,24,.55)";ctx.fillText(region.name,region.label[0]+3,region.label[1]+5);ctx.fillStyle="#f4f7ff";ctx.fillText(region.name,region.label[0],region.label[1]);ctx.restore();
+    ctx.fillStyle=region.color;ctx.globalAlpha=.94;ctx.fill();ctx.globalAlpha=1;ctx.lineWidth=10;ctx.strokeStyle=region.edge;ctx.stroke();
+    ctx.shadowBlur=0;ctx.lineWidth=2.5;ctx.strokeStyle="rgba(255,255,255,.52)";ctx.stroke();
+    const [cx,cy]=region.center,fontSize=region.name.length>13?27:region.name.length>9?34:43;
+    ctx.textAlign="center";ctx.textBaseline="middle";ctx.font="900 "+fontSize+"px Arial";
+    ctx.fillStyle="rgba(5,12,24,.58)";ctx.fillText(region.name,cx+2,cy+2);ctx.fillStyle="#f4f7ff";ctx.fillText(region.name,cx,cy);
+    ctx.font="700 15px Arial";ctx.fillStyle="rgba(235,244,255,.72)";ctx.fillText(region.kind,cx,cy+35);ctx.restore();
   });
-  const islands=[[830,205,30,18],[865,260,18,28],[920,700,46,22],[1880,220,38,24],[1900,700,54,30],[60,820,45,24],[760,820,28,17]];
-  islands.forEach(([x,y,rx,ry],i)=>{ctx.beginPath();for(let j=0;j<18;j++){const a=j/18*Math.PI*2,r=.78+rand()*.28,px=x+Math.cos(a)*rx*r,py=y+Math.sin(a)*ry*r;j?ctx.lineTo(px,py):ctx.moveTo(px,py)}ctx.closePath();ctx.fillStyle=i%2?"#315d78":"#31516d";ctx.fill();ctx.strokeStyle="rgba(180,215,235,.65)";ctx.lineWidth=5;ctx.stroke()});
+  const islands=[[512,230,16,9],[1024,512,18,10],[1536,794,17,10],[512,794,13,8],[1536,230,13,8]];
+  islands.forEach(([x,y,rx,ry],i)=>{
+    ctx.beginPath();for(let j=0;j<18;j++){const a=j/18*Math.PI*2,r=.78+rand()*.28,px=x+Math.cos(a)*rx*r,py=y+Math.sin(a)*ry*r;j?ctx.lineTo(px,py):ctx.moveTo(px,py)}
+    ctx.closePath();ctx.fillStyle=i%2?"#315d78":"#31516d";ctx.fill();ctx.strokeStyle="rgba(180,215,235,.58)";ctx.lineWidth=3;ctx.stroke();
+  });
+  const shade=ctx.createLinearGradient(0,0,0,canvas.height);shade.addColorStop(0,"rgba(255,255,255,.12)");shade.addColorStop(.48,"rgba(0,0,0,0)");shade.addColorStop(1,"rgba(0,0,0,.28)");
+  ctx.fillStyle=shade;ctx.fillRect(0,0,canvas.width,canvas.height);
   const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=4;return texture;
 }
 
