@@ -10,6 +10,7 @@ const detailTitle = document.querySelector("#detailTitle");
 const detailCategory = document.querySelector("#detailCategory");
 const detailDescription = document.querySelector("#detailDescription");
 const detailMeta = document.querySelector("#detailMeta");
+const detailPoster = document.querySelector("#detailPoster");
 const watchButton = document.querySelector("#watchButton");
 const hint = document.querySelector("#hint");
 const profileButton = document.querySelector("#profileButton");
@@ -772,6 +773,10 @@ function openMovie(movie){
   favoriteButton.disabled=!window.Telegram?.WebApp?.initData;
   detailTitle.textContent=movie.title;
   detailCategory.textContent=movie.category||"KINO";
+  const posterUrl=String(movie.poster_url||"").trim();
+  detailPoster.hidden=!posterUrl;
+  if(posterUrl){detailPoster.src=posterUrl;detailPoster.alt=movie.title+" poster";}
+  else{detailPoster.removeAttribute("src");detailPoster.alt="";}
   detailDescription.textContent=(movie.description||"").trim()||"Bu kino haqida tavsif hozircha qo‘shilmagan.";
   detailMeta.textContent=movie.release_year?String(movie.release_year):"";
   watchButton.href="#";
