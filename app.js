@@ -115,16 +115,46 @@ function makeGlowTexture(inner,outer){
 }
 function makePlanetSurface(seed,base,accent){
   const canvas=document.createElement("canvas");canvas.width=1024;canvas.height=512;
-  const ctx=canvas.getContext("2d");ctx.fillStyle=base;ctx.fillRect(0,0,1024,512);
-  let n=seed;const rand=()=>{n=(n*1664525+1013904223)>>>0;return n/4294967296};
-  for(let i=0;i<1900;i++){
-    const x=rand()*1024,y=rand()*512,r=rand()*24+2;
-    ctx.globalAlpha=rand()*.32+.035;ctx.fillStyle=accent;
-    ctx.beginPath();ctx.ellipse(x,y,r*1.8,r*.55,rand()*Math.PI,0,Math.PI*2);ctx.fill();
+  const ctx=canvas.getContext("2d");
+  const low=document.createElement("canvas");low.width=512;low.height=256;
+  const lctx=low.getContext("2d");const image=lctx.createImageData(low.width,low.height);
+  let state=seed>>>0;const rand=()=>{state=(state*1664525+1013904223)>>>0;return state/4294967296};
+  const hex=c=>{const n=parseInt(String(c).replace("#",""),16);return [(n>>16)&255,(n>>8)&255,n&255]};
+  const a=hex(base),b=hex(accent);
+  const hash=(x,y)=>{let n=(Math.imul(x,374761393)+Math.imul(y,668265263)+Math.imul(seed,1442695041))|0;n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967295};
+  const smooth=t=>t*t*(3-2*t);
+  const noise=(x,y)=>{const ix=Math.floor(x),iy=Math.floor(y),fx=smooth(x-ix),fy=smooth(y-iy);const p=hash(ix,iy),q=hash(ix+1,iy),r=hash(ix,iy+1),u=hash(ix+1,iy+1);return (p+(q-p)*fx)*(1-fy)+(r+(u-r)*fx)*fy};
+  const gas=seed===21||seed===22||seed===23;
+  for(let y=0;y<256;y++)for(let x=0;x<512;x++){
+    const u=x/512,v=y/256,lat=Math.abs(v-.5)*2;
+    const n=noise(x/42,y/26)*.48+noise(x/13,y/9)*.25+noise(x/4.5,y/3.5)*.12+rand()*.15;
+    let band=gas?(Math.sin(v*95+noise(x/80,y/30)*5)*.5+.5):n;
+    let t=gas?THREE.MathUtils.clamp(.25+band*.58+(n-.5)*.3,0,1):THREE.MathUtils.clamp((n-.32)*1.7,0,1);
+    if(seed===19){const continents=noise(x/36,y/22);t=continents>.53?.82+noise(x/8,y/7)*.18:.12+noise(x/13,y/10)*.22;}
+    if(seed===20){t=THREE.MathUtils.clamp(.18+noise(x/24,y/16)*.62+Math.sin(v*34)*.08,0,1);}
+    const shade=1-lat*.22;
+    const k=(y*512+x)*4;
+    image.data[k]=Math.round((a[0]*(1-t)+b[0]*t)*shade);
+    image.data[k+1]=Math.round((a[1]*(1-t)+b[1]*t)*shade);
+    image.data[k+2]=Math.round((a[2]*(1-t)+b[2]*t)*shade);
+    image.data[k+3]=255;
   }
-  ctx.globalAlpha=1;
-  const shade=ctx.createLinearGradient(0,0,0,512);shade.addColorStop(0,"rgba(255,255,255,.13)");shade.addColorStop(.5,"rgba(0,0,0,0)");shade.addColorStop(1,"rgba(0,0,0,.38)");ctx.fillStyle=shade;ctx.fillRect(0,0,1024,512);
-  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;return texture;
+  lctx.putImageData(image,0,0);ctx.imageSmoothingEnabled=true;ctx.drawImage(low,0,0,1024,512);
+  // Terrestrial planets receive layered crater details; gas giants keep flowing atmospheric bands.
+  if(!gas){
+    for(let i=0;i<260;i++){
+      const x=rand()*1024,y=rand()*512,r=rand()*12+1.5;
+      const g=ctx.createRadialGradient(x-r*.22,y-r*.25,1,x,y,r);
+      g.addColorStop(0,"rgba(255,255,255,.10)");g.addColorStop(.58,"rgba(8,12,20,.04)");g.addColorStop(1,"rgba(0,0,0,.22)");
+      ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+    }
+  }else{
+    ctx.globalAlpha=.18;
+    for(let i=0;i<90;i++){const y=rand()*512;ctx.fillStyle=rand()>.5?"#fff":"#251d25";ctx.fillRect(0,y,1024,rand()*3+1)}
+    ctx.globalAlpha=1;
+  }
+  const shade=ctx.createLinearGradient(0,0,0,512);shade.addColorStop(0,"rgba(255,255,255,.16)");shade.addColorStop(.48,"rgba(0,0,0,0)");shade.addColorStop(1,"rgba(0,0,0,.42)");ctx.fillStyle=shade;ctx.fillRect(0,0,1024,512);
+  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=4;return texture;
 }
 function addAtmosphere(parent,radius,color,opacity=.22){
   const glow=new THREE.Mesh(new THREE.SphereGeometry(radius*1.07,40,28),new THREE.MeshBasicMaterial({color,transparent:true,opacity,side:THREE.BackSide,blending:THREE.AdditiveBlending,depthWrite:false}));
@@ -164,7 +194,29 @@ function addCosmicBackdrop(){
   const beltGeometry=new THREE.BufferGeometry();const beltPositions=[];
   for(let i=0;i<1900;i++){const a=Math.random()*Math.PI*2,r=8.15+Math.random()*1.05,y=(Math.random()-.5)*.22;beltPositions.push(Math.cos(a)*r,y,Math.sin(a)*r)}
   beltGeometry.setAttribute("position",new THREE.Float32BufferAttribute(beltPositions,3));
-  const belt=new THREE.Points(beltGeometry,new THREE.PointsMaterial({color:0xb5a99a,size:.055,transparent:true,opacity:.72,depthWrite:false}));system.add(belt);
+  const belt=new THREE.Points(beltGeometry,new THREE.PointsMaterial({color:0xb5a99a,size:.035,transparent:true,opacity:.5,depthWrite:false}));system.add(belt);
+  // Real 3D asteroid bodies layered over the distant dust belt.
+  const rockGeometry=new THREE.IcosahedronGeometry(1,1);
+  const rockPos=rockGeometry.attributes.position;
+  for(let v=0;v<rockPos.count;v++){
+    const p=new THREE.Vector3().fromBufferAttribute(rockPos,v);
+    const wobble=1+Math.sin(v*12.73+3)*.16+Math.cos(v*4.91)*.09;
+    p.multiplyScalar(wobble);rockPos.setXYZ(v,p.x,p.y,p.z);
+  }
+  rockGeometry.computeVertexNormals();
+  const rockMaterial=new THREE.MeshStandardMaterial({color:0x8d8983,roughness:1,metalness:.02,flatShading:true});
+  const asteroids=new THREE.InstancedMesh(rockGeometry,rockMaterial,520);
+  const dummy=new THREE.Object3D();
+  let seed=918273;const random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
+  for(let i=0;i<520;i++){
+    const angle=random()*Math.PI*2,r=8.05+random()*1.35;
+    dummy.position.set(Math.cos(angle)*r,(random()-.5)*.62,Math.sin(angle)*r);
+    dummy.rotation.set(random()*Math.PI,random()*Math.PI,random()*Math.PI);
+    const size=.045+Math.pow(random(),2)*.19;
+    dummy.scale.set(size*(.7+random()*.8),size*(.55+random()*.65),size*(.7+random()*.8));
+    dummy.updateMatrix();asteroids.setMatrixAt(i,dummy.matrix);
+  }
+  asteroids.instanceMatrix.needsUpdate=true;system.add(asteroids);
   const meteorGroup=new THREE.Group();scene.add(meteorGroup);
   const meteorItems=[];
   for(let i=0;i<7;i++){
@@ -250,6 +302,20 @@ function addCosmicBackdrop(){
   });
   const spine=new THREE.Mesh(new THREE.BoxGeometry(.42,.22,9.8),glowMat);
   spine.position.set(0,.63,-.2);ship.add(spine);
+  // Small illuminated hull windows and navigation lights add scale and surface detail.
+  const windowMat=new THREE.MeshBasicMaterial({color:0x9edcff,transparent:true,opacity:.82});
+  for(let i=0;i<12;i++){
+    const z=4.2-i*.92;
+    [-1,1].forEach(side=>{
+      const windowMesh=new THREE.Mesh(new THREE.BoxGeometry(.12,.09,.32),windowMat);
+      windowMesh.position.set(side*1.57,.25,z);ship.add(windowMesh);
+    });
+  }
+  const navMat=new THREE.MeshBasicMaterial({color:0xff554b});
+  const navLight=new THREE.Mesh(new THREE.SphereGeometry(.12,10,8),navMat);
+  navLight.position.set(-8.1,-.12,-2.2);ship.add(navLight);
+  const navLight2=new THREE.Mesh(new THREE.SphereGeometry(.12,10,8),new THREE.MeshBasicMaterial({color:0x55aaff}));
+  navLight2.position.set(8.1,-.12,-2.2);ship.add(navLight2);
   ship.scale.setScalar(1.65);
   scene.add(ship);
 
@@ -269,7 +335,7 @@ function addCosmicBackdrop(){
     nebula.position.set(x,y,z);nebula.scale.set(w,h,1);farGalaxies.add(nebula);
   });
   scene.add(farGalaxies);
-  cosmicBackdrop={system,orbiters,belt,meteorItems,blackHole,disk,innerDisk,ship,lowerNebula};
+  cosmicBackdrop={system,orbiters,belt,asteroids,meteorItems,blackHole,disk,innerDisk,ship,lowerNebula};
 }
 function init3D(){
   scene=new THREE.Scene();scene.background=new THREE.Color("#101a35");
@@ -391,7 +457,7 @@ function animate(){
   starField.rotation.y+=.000018;
   starField.children.forEach(layer=>{const t=cosmicClock.getElapsedTime()*layer.userData.twinkleSpeed+layer.userData.twinklePhase;layer.material.opacity=layer.userData.baseOpacity*(.82+.18*Math.sin(t));});
   if(moonOrbit&&cosmicClock){const t=cosmicClock.getElapsedTime();moonOrbit.rotation.y=t*.055;moonOrbit.rotation.x=.38+Math.sin(t*.12)*.035;}
-  if(cosmicBackdrop&&cosmicClock){const t=cosmicClock.getElapsedTime();cosmicBackdrop.orbiters.forEach((item,i)=>{item.orbit.rotation.y=t*item.speed+item.phase;item.planet.rotation.y=t*(.08+i*.006)});cosmicBackdrop.belt.rotation.y=t*.012;cosmicBackdrop.disk.rotation.z=t*.11;cosmicBackdrop.innerDisk.rotation.z=-t*.16;cosmicBackdrop.ship.position.y=21+Math.sin(t*.22)*.45;cosmicBackdrop.ship.rotation.y=.35+Math.sin(t*.12)*.025;cosmicBackdrop.lowerNebula.rotation.y=Math.sin(t*.025)*.025;cosmicBackdrop.meteorItems.forEach((m,i)=>{const q=(t*m.speed+m.phase)%1;m.group.position.set(20-q*44,12-q*24,-42-q*5);m.group.rotation.z=-.48;m.group.visible=q<.82;});}
+  if(cosmicBackdrop&&cosmicClock){const t=cosmicClock.getElapsedTime();cosmicBackdrop.orbiters.forEach((item,i)=>{item.orbit.rotation.y=t*item.speed+item.phase;item.planet.rotation.y=t*(.08+i*.006)});cosmicBackdrop.belt.rotation.y=t*.012;cosmicBackdrop.asteroids.rotation.y=t*.012;cosmicBackdrop.disk.rotation.z=t*.11;cosmicBackdrop.innerDisk.rotation.z=-t*.16;cosmicBackdrop.ship.position.y=21+Math.sin(t*.22)*.45;cosmicBackdrop.ship.rotation.y=.35+Math.sin(t*.12)*.025;cosmicBackdrop.lowerNebula.rotation.y=Math.sin(t*.025)*.025;cosmicBackdrop.meteorItems.forEach((m,i)=>{const q=(t*m.speed+m.phase)%1;m.group.position.set(20-q*44,12-q*24,-42-q*5);m.group.rotation.z=-.48;m.group.visible=q<.82;});}
   renderer.render(scene,camera);
 }
 function openMovie(movie){
