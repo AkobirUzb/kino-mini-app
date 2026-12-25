@@ -868,6 +868,24 @@ async function start(){
       const response=await fetch("./movies.json",{cache:"no-store"});if(!response.ok)throw new Error("D1 API ham, movies.json ham yuklanmadi");
       const data=await response.json();movies=Array.isArray(data.movies)?data.movies:[];
     }
+    // Deployed API compatibility: derive movie territories from /planets when /movies lacks planet_slug.
+    try{
+      const territoryResponse=await fetch("https://kino-shari-admin-api.akobir-orolov2010.workers.dev/planets",{cache:"no-store"});
+      if(territoryResponse.ok){
+        const territoryData=await territoryResponse.json();
+        const territoryByMovie=new Map();
+        (Array.isArray(territoryData.planets)?territoryData.planets:[]).forEach(planet=>{
+          (Array.isArray(planet.movie_ids)?planet.movie_ids:[]).forEach(id=>territoryByMovie.set(String(id),planet));
+        });
+        movies=movies.map(movie=>{
+          if(movie.planet_slug||movie.planetSlug||movie.territory_slug)return movie;
+          const planet=territoryByMovie.get(String(movie.id));
+          return planet?{...movie,planet_id:planet.id,planet_slug:planet.slug,planet_name:planet.name}:movie;
+        });
+      }
+    }catch(territoryError){
+      console.warn("Davlatlar ro‘yxati yuklanmadi; mavjud kino ma’lumotlari ishlatiladi:",territoryError);
+    }
     window.Telegram?.WebApp?.ready();
     window.Telegram?.WebApp?.expand();
     console.info(loadedFromApi?"Kinolar D1 bazadan yuklandi":"Kinolar movies.json faylidan yuklandi");
