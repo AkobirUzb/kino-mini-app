@@ -410,6 +410,73 @@ function openMovie(movie){
   detailBackdrop.classList.add("open");
 }
 
+const telegramMovieLinks = {
+  "Temir odam / Iron-man": "https://t.me/c/5944608281/47/83",
+  "Temir odam 2 / Iron-man 2": "https://t.me/c/5944608281/47/84",
+  "Temir odam 3 / Iron-man 3": "https://t.me/c/5944608281/47/85",
+  "Hulk": "https://t.me/c/5944608281/59/80",
+  "Incredible Hulk": "https://t.me/c/5944608281/59/81",
+  "Men Grutman seriali": "https://t.me/c/5944608281/107/110",
+  "Örgimchak odam mult-seriali (comic style 2025)": "https://t.me/c/5944608281/153/155",
+  "Tor / Thor": "https://t.me/c/5944608281/74/86",
+  "Tor 2: Zulmat dunyosi": "https://t.me/c/5944608281/74/87",
+  "Tor 3: Ragnaryok": "https://t.me/c/5944608281/74/88",
+  "Tor 4: Sevgi va momaqaldiroq": "https://t.me/c/5944608281/74/124",
+  "Jessica Jones": "https://t.me/c/5944608281/167/169",
+  "Legion": "https://t.me/c/5944608281/206/210",
+  "X-Odamlar: Birinchi sinf": "https://t.me/c/5944608281/219/221",
+  "X-Odamlar: O'tkan Kelajak": "https://t.me/c/5944608281/219/222",
+  "X-Odamlar: Apokalipsis": "https://t.me/c/5944608281/219/223",
+  "X-Odamlar: Qora Feniks": "https://t.me/c/5944608281/219/224",
+  "X-Odamlar": "https://t.me/c/5944608281/219/227",
+  "X2: X-Odamlar Birlashishi": "https://t.me/c/5944608281/219/228",
+  "X-Odamlar 3: So'ngi Jang": "https://t.me/c/5944608281/219/229",
+  "Rosomaxa: O'lmas": "https://t.me/c/5944608281/219/230",
+  "Logan": "https://t.me/c/5944608281/219/231",
+  "X-Odamlar Muqaddima: Rosomaxa": "https://t.me/c/5944608281/219/232",
+  "Kapitan Amerika: birinchi qasoskor": "https://t.me/c/5944608281/39/89",
+  "Kapitan Amerika: Qishki Askar": "https://t.me/c/5944608281/39/90",
+  "Kapitan Amerika: Fuqarolar urushi": "https://t.me/c/5944608281/39/91",
+  "Kapitan Amerika: Jasur dunyo": "https://t.me/c/5944608281/39/234",
+  "Kapitan Marvel": "https://t.me/c/5944608281/45/82",
+  "The Marvels": "https://t.me/c/5944608281/45/235",
+  "Daredevil": "https://t.me/c/5944608281/125/127",
+  "Chumoli odam": "https://t.me/c/5944608281/255/257",
+  "Chumoli odam va ari": "https://t.me/c/5944608281/255/258",
+  "Chumoli odam va ari: Kvant olami": "https://t.me/c/5944608281/255/259",
+  "She Hulk": "https://t.me/c/5944608281/261/280",
+  "Örgimchak: odam, noir, ayol, olamlar aro": "https://t.me/c/5944608281/290/313",
+  "Dr.Strenj": "https://t.me/c/5944608281/381/383",
+  "Dr.Strenj 2": "https://t.me/c/5944608281/381/384",
+  "Gallaktika qöriqchilari 1": "https://t.me/c/5944608281/99/105",
+  "Gallaktika qöriqchilari 2": "https://t.me/c/5944608281/99/106",
+  "Gallaktika qöriqchilari 3": "https://t.me/c/5944608281/99/406",
+  "Qora beva": "https://t.me/c/5944608281/419/421",
+  "Qasoskorlar": "https://t.me/c/5944608281/407/409",
+  "Qasoskorlar 2: Altron davri": "https://t.me/c/5944608281/407/415",
+  "Qasoskorlar 3: Cheksizlik jangi": "https://t.me/c/5944608281/407/416",
+  "Qasoskorlar 4: Intiho": "https://t.me/c/5944608281/407/417",
+  "Qasoskorlar 5: Qiyomat kuni (Avengers: Doomsday)": "https://t.me/c/5944608281/407/418",
+  "Agent Karter inglizcha": "https://t.me/c/5944608281/386/388",
+  "What if...?": "https://t.me/c/5944608281/349/352",
+  "Marvel zombilari": "https://t.me/c/5944608281/349/377",
+  "Ironheart": "https://t.me/c/5944608281/430/432",
+  "Qalqon Agentlari": "https://t.me/c/5944608281/444/446",
+  "Arvoh poygachi / Ghost Rider": "https://t.me/c/5944608281/576/580",
+  "Arvoh poygachi 2 / Ghost Rider 2": "https://t.me/c/5944608281/576/581",
+  "Momaqaldiroqlar: yangi qasoskorlar": "https://t.me/c/5944608281/609/611",
+  "Deadpool": "https://t.me/c/5944608281/439/441",
+  "Deadpool 2": "https://t.me/c/5944608281/439/442",
+  "Deadpool 3": "https://t.me/c/5944608281/439/443",
+  "Punisher / Jazolovchi": "https://t.me/c/5944608281/335/337",
+  "Blade 1": "https://t.me/c/5944608281/633/635",
+  "Blade 2": "https://t.me/c/5944608281/633/636",
+  "Blade 3": "https://t.me/c/5944608281/633/637",
+  "Vakanda közlari": "https://t.me/c/5944608281/41/642",
+  "Qora pantera 1": "https://t.me/c/5944608281/640/646",
+  "Qora pantera 2": "https://t.me/c/5944608281/640/647"
+};
+
 watchButton.addEventListener("click",async event=>{
   event.preventDefault();
   if(!selectedMesh?.command||watchButton.classList.contains("disabled"))return;
@@ -429,6 +496,13 @@ watchButton.addEventListener("click",async event=>{
     const tg=window.Telegram?.WebApp;
     if(tg?.openTelegramLink) tg.openTelegramLink(target);
     else window.location.href=target;
+    return;
+  }
+  const groupLink=telegramMovieLinks[selectedMesh.title];
+  if(groupLink){
+    const tg=window.Telegram?.WebApp;
+    if(tg?.openTelegramLink) tg.openTelegramLink(groupLink);
+    else window.location.href=groupLink;
     return;
   }
   const initData=window.Telegram?.WebApp?.initData||"";
