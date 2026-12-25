@@ -229,7 +229,7 @@ function addCosmicBackdrop(){
 
   // Katta, original sci-fi kosmik kreyser — mashhur filmdagi kemaning nusxasi emas.
   const ship=new THREE.Group();
-  ship.position.set(16,21,-30);
+  ship.position.set(42,35,-65);
   ship.rotation.set(-.08,.35,-.05);
   const hullMat=new THREE.MeshStandardMaterial({color:0x8e9bad,metalness:.72,roughness:.34});
   const darkMat=new THREE.MeshStandardMaterial({color:0x26364d,metalness:.55,roughness:.42});
@@ -280,9 +280,9 @@ function init3D(){
   const key=new THREE.DirectionalLight(0xd7e8ff,2.1);key.position.set(-5,7,9);scene.add(key);
   const rim=new THREE.PointLight(0x387bd2,26,30);rim.position.set(6,-3,-7);scene.add(rim);
   globe=new THREE.Group();scene.add(globe);
-  const sphere=new THREE.Mesh(new THREE.SphereGeometry(4.45,64,48),new THREE.MeshStandardMaterial({color:0x0e1a2b,roughness:.78,metalness:.12,transparent:true,opacity:.93}));
+  const sphere=new THREE.Mesh(new THREE.SphereGeometry(4.9,64,48),new THREE.MeshStandardMaterial({color:0x0e1a2b,roughness:.78,metalness:.12,transparent:true,opacity:.93}));
   globe.add(sphere);
-  const wire=new THREE.Mesh(new THREE.SphereGeometry(4.48,36,24),new THREE.MeshBasicMaterial({color:0x35547c,wireframe:true,transparent:true,opacity:.14}));globe.add(wire);
+  const wire=new THREE.Mesh(new THREE.SphereGeometry(4.93,36,24),new THREE.MeshBasicMaterial({color:0x35547c,wireframe:true,transparent:true,opacity:.14}));globe.add(wire);
   makeStars();
   addCosmicBackdrop();
   cosmicClock = new THREE.Clock();
@@ -302,9 +302,9 @@ function addMovieTiles(){
   visible.forEach((movie,i)=>{
     const y=1-2*(i+.5)/Math.max(count,1),radius=Math.sqrt(1-y*y),theta=i*Math.PI*(3-Math.sqrt(5));
     const normal=new THREE.Vector3(Math.cos(theta)*radius,y,Math.sin(theta)*radius);
-    const position=normal.clone().multiplyScalar(4.49);
+    const position=normal.clone().multiplyScalar(4.94);
     const material=new THREE.MeshBasicMaterial({map:makePosterTexture(movie,i),side:THREE.DoubleSide,transparent:true});
-    const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1.65,1.04),material);
+    const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1.25,.79),material);
     if(movie.poster_url){
       const loader=new THREE.TextureLoader();loader.setCrossOrigin("anonymous");
       loader.load(movie.poster_url,texture=>{
@@ -313,7 +313,7 @@ function addMovieTiles(){
         const imageWidth=texture.image?.naturalWidth||texture.image?.width||1;
         const imageHeight=texture.image?.naturalHeight||texture.image?.height||1;
         const aspect=imageWidth/imageHeight;
-        const maxSide=1.65;
+        const maxSide=1.25;
         const tileWidth=aspect>=1?maxSide:maxSide*aspect;
         const tileHeight=aspect>=1?maxSide/aspect:maxSide;
         mesh.geometry.dispose();
