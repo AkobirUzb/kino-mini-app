@@ -16,6 +16,12 @@
     .menu-button{position:fixed;z-index:5;top:max(16px,env(safe-area-inset-top));left:16px;width:48px;height:48px;border:1px solid var(--line);border-radius:15px;background:rgba(13,20,35,.78);backdrop-filter:blur(18px);display:grid;place-content:center;gap:5px;cursor:pointer}
     .menu-button span{display:block;width:20px;height:2px;border-radius:2px;background:#f1f5ff}
     .hint{position:fixed;z-index:2;left:50%;bottom:max(22px,env(safe-area-inset-bottom));transform:translateX(-50%);padding:10px 15px;border:1px solid var(--line);border-radius:999px;background:rgba(10,16,29,.68);backdrop-filter:blur(14px);font-size:12px;letter-spacing:.02em;color:#b8c5d9;white-space:nowrap;pointer-events:none;transition:opacity .5s}
+    .zoom-control{position:fixed;z-index:4;right:22px;bottom:max(18px,env(safe-area-inset-bottom));display:flex;align-items:center;gap:10px;min-width:270px;padding:9px 12px;border:1px solid var(--line);border-radius:14px;background:rgba(10,16,29,.82);backdrop-filter:blur(16px);box-shadow:0 8px 30px #0005;color:#dce7fa}
+    .zoom-control button{width:25px;height:25px;border:0;border-radius:7px;background:rgba(255,255,255,.08);color:#fff;font-size:18px;line-height:1;cursor:pointer}
+    .zoom-control input{width:132px;accent-color:#82b8ff;cursor:pointer;touch-action:pan-x}
+    .zoom-control output{min-width:52px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums;color:#fff}
+    @media(max-width:699px){.zoom-control{right:50%;transform:translateX(50%);bottom:max(14px,env(safe-area-inset-bottom));min-width:255px;gap:8px;padding:8px 10px}.zoom-control input{width:120px}.hint{bottom:68px}}
+
     .drawer-backdrop{position:fixed;inset:0;z-index:8;background:rgba(0,0,0,.46);opacity:0;pointer-events:none;transition:opacity .22s}
     .drawer{position:fixed;z-index:9;inset:0 auto 0 0;width:min(330px,86vw);padding:84px 22px 24px;background:rgba(10,16,29,.97);border-right:1px solid var(--line);backdrop-filter:blur(22px);transform:translateX(-105%);transition:transform .25s ease;overflow:auto}
     body.menu-open .drawer{transform:translateX(0)}body.menu-open .drawer-backdrop{opacity:1;pointer-events:auto}
@@ -26,6 +32,7 @@
     .search-wrap{margin-top:22px}.search-wrap input{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px 13px;background:#111b2c;color:white;font-size:14px;outline:none}.search-wrap input:focus{border-color:rgba(130,184,255,.6)}
     .detail-backdrop{position:fixed;z-index:12;inset:0;background:rgba(2,5,12,.72);backdrop-filter:blur(9px);display:none;align-items:center;justify-content:center;padding:22px}.detail-backdrop.open{display:flex}
     .detail{width:min(420px,100%);border:1px solid var(--line);border-radius:22px;background:linear-gradient(145deg,#17243a,#0c1322 65%);padding:23px;box-shadow:0 24px 90px #0009}
+    .detail-poster{display:block;width:100%;max-height:280px;object-fit:contain;object-position:center;margin:12px 0 16px;border-radius:12px;background:rgba(255,255,255,.035)}.detail-poster[hidden]{display:none}
     .detail-kicker{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:#8fbaff}.detail h2{font-size:27px;line-height:1.12;margin:10px 0}.detail p{font-size:13px;line-height:1.6;color:#aab7cb;margin:0 0 20px}.detail-actions{display:flex;gap:9px}.detail button{border:1px solid var(--line);border-radius:12px;padding:12px 15px;color:white;background:#1a2a43;font-weight:650;cursor:pointer}.detail button.primary,.detail-actions a.primary{background:#dceaff;color:#101a2b;border-color:#dceaff}.detail-actions a{display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:12px;padding:12px 15px;font-weight:650;text-decoration:none}.detail-actions a.disabled{opacity:.45;pointer-events:none}.detail button:disabled{opacity:.45;cursor:not-allowed}
     .close-detail{float:right;background:transparent!important;padding:6px 9px!important}
     @media(min-width:700px){.menu-button{left:24px;top:24px}.hint{bottom:28px}}
@@ -36,6 +43,12 @@
   <div class="vignette"></div>
   <button class="menu-button" id="menuButton" aria-label="Menyuni ochish" aria-expanded="false"><span></span><span></span><span></span></button>
   <div class="hint" id="hint">Sharni aylantiring · yaqinlashtirish uchun pinch yoki scroll</div>
+  <div class="zoom-control" role="group" aria-label="Zoom boshqaruvi">
+    <button id="zoomOut" type="button" aria-label="Uzoqlashtirish">−</button>
+    <input id="zoomSlider" type="range" min="0" max="100" value="91" aria-label="Zoom darajasi">
+    <button id="zoomIn" type="button" aria-label="Yaqinlashtirish">+</button>
+    <output id="zoomPercent" for="zoomSlider">100%</output>
+  </div>
   <div class="drawer-backdrop" id="drawerBackdrop"></div>
   <aside class="drawer" aria-label="Kino kategoriyalari">
     <h1>Kino shari</h1><p>Tomosha qilish uchun olamni kashf eting.</p>
@@ -49,12 +62,14 @@
     <section class="detail" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
       <button class="close-detail" id="closeDetail" aria-label="Yopish">✕</button>
       <div class="detail-kicker" id="detailCategory">KINO</div>
+      <img class="detail-poster" id="detailPoster" alt="" hidden loading="eager" referrerpolicy="no-referrer">
+
       <h2 id="detailTitle"></h2>
       <div class="detail-meta" id="detailMeta"></div><p id="detailDescription">Kino tavsifi yuklanmoqda...</p>
       <button class="favorite-button" id="favoriteButton" disabled>♡ Sevimlilarga qo‘shish</button><div class="detail-actions"><a class="primary" id="watchButton" href="https://t.me/qasoskorlar_5bot">▶ TOMOSHA QILISH</a><button id="backButton">Ortga</button></div>
     </section>
   </div>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script type="module" src="app.js?v=20261225-pre-planets"></script>
+  <script type="module" src="app.js?v=60d56138646d"></script>
 </body>
 </html>

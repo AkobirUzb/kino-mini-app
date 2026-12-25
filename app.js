@@ -10,6 +10,7 @@ const detailTitle = document.querySelector("#detailTitle");
 const detailCategory = document.querySelector("#detailCategory");
 const detailDescription = document.querySelector("#detailDescription");
 const detailMeta = document.querySelector("#detailMeta");
+const detailPoster = document.querySelector("#detailPoster");
 const watchButton = document.querySelector("#watchButton");
 const hint = document.querySelector("#hint");
 const profileButton = document.querySelector("#profileButton");
@@ -25,14 +26,153 @@ let currentUser = null;
 let favorites = [];
 let activeCategory = "Barchasi";
 let scene, camera, renderer, globe, starField, moonOrbit, cosmicClock, cosmicBackdrop;
+let animationFrameId=0;
 let pointers = new Map(), lastX = 0, lastY = 0, velocityX = 0, velocityY = 0, pinchStart = 0, pinchZoom = 0, pointerMoved = false;
 let cameraYaw = 0, cameraPitch = 0.08, cameraVelocityX = 0, cameraVelocityY = 0;
-let pinchDistance = 0, targetZoom = 10.8, selectedMesh = null;
+let pinchDistance = 0, targetZoom = 24.4, selectedMesh = null;
 const raycaster = new THREE.Raycaster();
 const pointerNdc = new THREE.Vector2();
 const movieMeshes = [];
 const categoryNames = ["Barchasi","Marvel","Action","Comedy","Other"];
 const colors = {Marvel:"#426ca6",Action:"#a34c3c",Comedy:"#9a7541",Other:"#4d7771"};
+const MIN_ZOOM=14.3,MAX_ZOOM=500000;
+const DEFAULT_ZOOM=24.4;
+const zoomSlider=document.querySelector("#zoomSlider");
+const zoomPercent=document.querySelector("#zoomPercent");
+const zoomOutButton=document.querySelector("#zoomOut");
+const zoomInButton=document.querySelector("#zoomIn");
+let lastZoomLabel="";
+
+
+function getZoomSliderValue(radius){
+  return Math.round((Math.log(MAX_ZOOM)-Math.log(radius))/(Math.log(MAX_ZOOM)-Math.log(MIN_ZOOM))*100);
+}
+function getZoomPercent(radius){
+  return Math.max(.01,DEFAULT_ZOOM/radius*100);
+}
+function updateZoomControl(){
+  if(!zoomSlider||!zoomPercent)return;
+  const radius=Math.max(camera?.position.length()||targetZoom,MIN_ZOOM);
+  const sliderValue=String(getZoomSliderValue(radius));
+  if(zoomSlider.value!==sliderValue)zoomSlider.value=sliderValue;
+  const percent=getZoomPercent(radius);
+  const label=percent>=100?Math.round(percent)+"%":percent>=10?percent.toFixed(1)+"%":percent.toFixed(2)+"%";
+  if(label!==lastZoomLabel){zoomPercent.textContent=label;lastZoomLabel=label;}
+}
+function setZoomFromSlider(value){
+  const t=THREE.MathUtils.clamp(Number(value)/100,0,1);
+  targetZoom=Math.exp(Math.log(MAX_ZOOM)-(Math.log(MAX_ZOOM)-Math.log(MIN_ZOOM))*t);
+}
+zoomSlider?.addEventListener("input",()=>setZoomFromSlider(zoomSlider.value));
+zoomOutButton?.addEventListener("click",()=>{targetZoom=THREE.MathUtils.clamp(targetZoom*1.25,MIN_ZOOM,MAX_ZOOM)});
+zoomInButton?.addEventListener("click",()=>{targetZoom=THREE.MathUtils.clamp(targetZoom/1.25,MIN_ZOOM,MAX_ZOOM)});
+
+const BATTLEWORLD_MAP_SIZE={width:2048,height:1024};
+const BATTLEWORLD_TERRITORY_DEFS=[
+  {slug:"marvel",name:"MARVEL",kind:"UNIVERSE",center:[256,230],color:"#7e3546",edge:"#f0a0a0"},
+  {slug:"dc",name:"DC",kind:"UNIVERSE",center:[768,230],color:"#285b91",edge:"#9ac9ff"},
+  {slug:"fantasy",name:"FANTASY",kind:"GENRE",center:[1280,230],color:"#60458d",edge:"#c2a7ff"},
+  {slug:"magic",name:"SEHRGARLIK",kind:"GENRE",center:[1792,230],color:"#704c9e",edge:"#d3a8ff"},
+  {slug:"horror",name:"HORROR",kind:"GENRE",center:[256,512],color:"#713b4b",edge:"#e59aaa"},
+  {slug:"sci-fi",name:"SCI-FI",kind:"GENRE",center:[768,512],color:"#276d79",edge:"#91e4ed"},
+  {slug:"action",name:"ACTION",kind:"GENRE",center:[1280,512],color:"#8b5935",edge:"#f3bd83"},
+  {slug:"adventure",name:"ADVENTURE",kind:"GENRE",center:[1792,512],color:"#426d50",edge:"#a9e2ae"},
+  {slug:"disney-animation",name:"DISNEY ANIMATION",kind:"STUDIO",center:[256,794],color:"#876b36",edge:"#f3d38d"},
+  {slug:"pixar",name:"PIXAR",kind:"STUDIO",center:[768,794],color:"#386c73",edge:"#9be2e9"},
+  {slug:"universal",name:"UNIVERSAL",kind:"STUDIO",center:[1280,794],color:"#465a82",edge:"#b0c7ff"},
+  {slug:"warner-bros",name:"WARNER BROS.",kind:"STUDIO",center:[1792,794],color:"#58616e",edge:"#c7d3e3"}
+];
+const BATTLEWORLD_TERRITORY_SHAPE=[[-208,-16],[-178,-78],[-105,-106],[-18,-92],[72,-112],[164,-82],[208,-14],[180,58],[106,98],[12,92],[-78,110],[-170,68]];
+const BATTLEWORLD_REGIONS=BATTLEWORLD_TERRITORY_DEFS.map((region,index)=>{
+  const [cx,cy]=region.center,angle=((index%3)-1)*.055;
+  const sx=1+((index%4)-1.5)*.018,sy=1+((index%3)-1)*.035;
+  const cos=Math.cos(angle),sin=Math.sin(angle);
+  const points=BATTLEWORLD_TERRITORY_SHAPE.map(([x,y])=>{
+    const px=x*sx,py=y*sy;return [cx+px*cos-py*sin,cy+px*sin+py*cos];
+  });
+  return {...region,points};
+});
+function isPointInBattleworldRegion(x,y,region){
+  let inside=false;
+  for(let i=0,j=region.points.length-1;i<region.points.length;j=i++){
+    const [xi,yi]=region.points[i],[xj,yj]=region.points[j];
+    if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)inside=!inside;
+  }
+  return inside;
+}
+function battleworldPointToNormal(x,y){
+  const u=x/BATTLEWORLD_MAP_SIZE.width,theta=Math.PI*y/BATTLEWORLD_MAP_SIZE.height,phi=Math.PI*2*u;
+  return new THREE.Vector3(-Math.sin(theta)*Math.cos(phi),Math.cos(theta),Math.sin(theta)*Math.sin(phi)).normalize();
+}
+
+function haltonSequence(index,base){
+  let result=0,fraction=1/base;
+  while(index>0){result+=fraction*(index%base);index=Math.floor(index/base);fraction/=base;}
+  return result;
+}
+function getMovieTerritorySlug(movie){
+  const explicit=movie.planet_slug||movie.planetSlug||movie.territory_slug;
+  const raw=String(explicit||movie.category||"").trim().toLowerCase();
+  const slug=raw.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+  const aliases={"sehrgarlik":"magic","universal-pictures":"universal","disney":"disney-animation","disney-animation-studios":"disney-animation","warner-bros-pictures":"warner-bros"};
+  const normalized=aliases[slug]||slug;
+  return BATTLEWORLD_REGIONS.some(region=>region.slug===normalized)?normalized:null;
+}
+function generateTerritoryMoviePoints(region,count){
+  if(!count)return [];
+  const xs=region.points.map(point=>point[0]),ys=region.points.map(point=>point[1]);
+  const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
+  const horizontalScale=Math.max(.25,Math.sin(Math.PI*region.center[1]/BATTLEWORLD_MAP_SIZE.height));
+  for(const minDistance of [18,16,14,12]){
+    const points=[],buckets=new Map(),limit=Math.max(800,count*420);
+    for(let n=1;n<=limit&&points.length<count;n++){
+      const x=minX+haltonSequence(n,2)*(maxX-minX),y=minY+haltonSequence(n,3)*(maxY-minY);
+      if(!isPointInBattleworldRegion(x,y,region))continue;
+      const px=x*horizontalScale,gx=Math.floor(px/minDistance),gy=Math.floor(y/minDistance);
+      let crowded=false;
+      for(let ox=-1;ox<=1&&!crowded;ox++)for(let oy=-1;oy<=1&&!crowded;oy++){
+        const nearby=buckets.get((gx+ox)+":"+(gy+oy))||[];
+        if(nearby.some(point=>Math.hypot(px-point.px,y-point.y)<minDistance))crowded=true;
+      }
+      if(crowded)continue;
+      const point={x,y,px};points.push(point);
+      const key=gx+":"+gy;if(!buckets.has(key))buckets.set(key,[]);buckets.get(key).push(point);
+    }
+    if(points.length===count)return points;
+  }
+  const points=[],limit=Math.max(2000,count*900);
+  for(let n=1;n<=limit&&points.length<count;n++){
+    const x=minX+haltonSequence(n,2)*(maxX-minX),y=minY+haltonSequence(n,3)*(maxY-minY);
+    if(isPointInBattleworldRegion(x,y,region))points.push({x,y});
+  }
+  return points;
+}
+function buildMovieTerritoryPlacements(allMovies){
+  const groups=new Map();
+  allMovies.forEach(movie=>{
+    const slug=getMovieTerritorySlug(movie);if(!slug)return;
+    if(!groups.has(slug))groups.set(slug,[]);groups.get(slug).push(movie);
+  });
+  const placements=new Map();
+  groups.forEach((group,slug)=>{
+    const region=BATTLEWORLD_REGIONS.find(item=>item.slug===slug);
+    const points=generateTerritoryMoviePoints(region,group.length);
+    // Ko‘p kino qo‘shilgan hududda bannerlar mutanosib kichrayadi; hudud va saqlangan koordinatalar o‘zgarmaydi.
+    const densityScale=Math.max(0.65,Math.min(1,Math.sqrt(20/group.length)));
+    group.forEach((movie,index)=>{
+      const key=String(movie.id??movie.command??movie.title);
+      let saved=movie.globe_position;
+      if(typeof saved==="string"){try{saved=JSON.parse(saved)}catch{saved=null}}
+      if(saved&&Number.isFinite(Number(saved.x))&&Number.isFinite(Number(saved.y))&&Number.isFinite(Number(saved.z))){
+        const stored=new THREE.Vector3(Number(saved.x),Number(saved.y),Number(saved.z));
+        if(stored.lengthSq()>.0001){placements.set(key,{normal:stored.normalize(),scale:densityScale});return;}
+      }
+      const point=points[index]||region.center;
+      placements.set(key,{normal:battleworldPointToNormal(point.x,point.y),scale:densityScale});
+    });
+  });
+  return placements;
+}
 
 function makePosterTexture(movie,index){
   const canvas=document.createElement("canvas");canvas.width=512;canvas.height=320;
@@ -156,6 +296,37 @@ function makePlanetSurface(seed,base,accent){
   const shade=ctx.createLinearGradient(0,0,0,512);shade.addColorStop(0,"rgba(255,255,255,.16)");shade.addColorStop(.48,"rgba(0,0,0,0)");shade.addColorStop(1,"rgba(0,0,0,.42)");ctx.fillStyle=shade;ctx.fillRect(0,0,1024,512);
   const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=4;return texture;
 }
+
+function makeBattleworldTexture(){
+  const canvas=document.createElement("canvas");canvas.width=BATTLEWORLD_MAP_SIZE.width;canvas.height=BATTLEWORLD_MAP_SIZE.height;
+  const ctx=canvas.getContext("2d");
+  const ocean=ctx.createLinearGradient(0,0,canvas.width,canvas.height);
+  ocean.addColorStop(0,"#102b43");ocean.addColorStop(.5,"#091b31");ocean.addColorStop(1,"#14283d");
+  ctx.fillStyle=ocean;ctx.fillRect(0,0,canvas.width,canvas.height);
+  for(let x=0;x<=canvas.width;x+=128){ctx.strokeStyle="rgba(120,180,220,.065)";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,canvas.height);ctx.stroke()}
+  for(let y=0;y<=canvas.height;y+=128){ctx.strokeStyle="rgba(120,180,220,.065)";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(canvas.width,y);ctx.stroke()}
+  let seed=73021;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
+  for(let i=0;i<1100;i++){const x=rand()*canvas.width,y=rand()*canvas.height,r=rand()*1.7+.35;ctx.fillStyle="rgba(190,220,255,"+(rand()*.2)+")";ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill()}
+  BATTLEWORLD_REGIONS.forEach(region=>{
+    ctx.save();ctx.shadowColor=region.edge;ctx.shadowBlur=20;ctx.beginPath();
+    region.points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();
+    ctx.fillStyle=region.color;ctx.globalAlpha=.94;ctx.fill();ctx.globalAlpha=1;ctx.lineWidth=10;ctx.strokeStyle=region.edge;ctx.stroke();
+    ctx.shadowBlur=0;ctx.lineWidth=2.5;ctx.strokeStyle="rgba(255,255,255,.52)";ctx.stroke();
+    const [cx,cy]=region.center,fontSize=region.name.length>13?27:region.name.length>9?34:43;
+    ctx.textAlign="center";ctx.textBaseline="middle";ctx.font="900 "+fontSize+"px Arial";
+    ctx.fillStyle="rgba(5,12,24,.58)";ctx.fillText(region.name,cx+2,cy+2);ctx.fillStyle="#f4f7ff";ctx.fillText(region.name,cx,cy);
+    ctx.font="700 15px Arial";ctx.fillStyle="rgba(235,244,255,.72)";ctx.fillText(region.kind,cx,cy+35);ctx.restore();
+  });
+  const islands=[[512,230,16,9],[1024,512,18,10],[1536,794,17,10],[512,794,13,8],[1536,230,13,8]];
+  islands.forEach(([x,y,rx,ry],i)=>{
+    ctx.beginPath();for(let j=0;j<18;j++){const a=j/18*Math.PI*2,r=.78+rand()*.28,px=x+Math.cos(a)*rx*r,py=y+Math.sin(a)*ry*r;j?ctx.lineTo(px,py):ctx.moveTo(px,py)}
+    ctx.closePath();ctx.fillStyle=i%2?"#315d78":"#31516d";ctx.fill();ctx.strokeStyle="rgba(180,215,235,.58)";ctx.lineWidth=3;ctx.stroke();
+  });
+  const shade=ctx.createLinearGradient(0,0,0,canvas.height);shade.addColorStop(0,"rgba(255,255,255,.12)");shade.addColorStop(.48,"rgba(0,0,0,0)");shade.addColorStop(1,"rgba(0,0,0,.28)");
+  ctx.fillStyle=shade;ctx.fillRect(0,0,canvas.width,canvas.height);
+  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=4;return texture;
+}
+
 function addAtmosphere(parent,radius,color,opacity=.22){
   const glow=new THREE.Mesh(new THREE.SphereGeometry(radius*1.07,40,28),new THREE.MeshBasicMaterial({color,transparent:true,opacity,side:THREE.BackSide,blending:THREE.AdditiveBlending,depthWrite:false}));
   parent.add(glow);
@@ -212,8 +383,72 @@ function addDeepSpaceDecor(){
   return deep;
 }
 
+
+function addDistantSystems(){
+  const group=new THREE.Group();
+  const specs=[[420,150,-280,2.2,0xffd18b],[-560,210,-390,1.6,0x9bcaff],[180,-430,-620,2.8,0xffa7a0],[5200,2100,-6800,18,0xffd89b],[-7600,3400,-9200,22,0x9bcaff],[9200,-2800,-11500,16,0xffa7bd],[42000,18000,-56000,95,0xffd18b],[-68000,26000,-82000,125,0x9bcaff],[108000,-42000,-126000,190,0xffa7bd]];
+  specs.forEach(([x,y,z,size,color],i)=>{
+    const system=new THREE.Group();system.position.set(x,y,z);
+    system.add(new THREE.Mesh(new THREE.SphereGeometry(size*.62,18,14),new THREE.MeshBasicMaterial({color})));
+    const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:makeGlowTexture("rgba(255,245,220,.9)","rgba(255,150,80,0)"),color,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));glow.scale.set(size*12,size*12,1);system.add(glow);
+    const orbit=new THREE.Mesh(new THREE.TorusGeometry(size*3.2,size*.025,6,48),new THREE.MeshBasicMaterial({color:0x9ebbd9,transparent:true,opacity:.38}));orbit.rotation.x=Math.PI*.5;system.add(orbit);
+    const planet=new THREE.Mesh(new THREE.SphereGeometry(size*.22,14,10),new THREE.MeshStandardMaterial({color:i%2?0x4f83b7:0x9b735d,roughness:1}));planet.position.set(size*3.2,size*.16,0);system.add(planet);group.add(system);
+  });
+  scene.add(group);return group;
+}
+
+
+function addOuterUniverse(){
+  const universe=new THREE.Group();
+  const galaxySpecs=[
+    [-78000,72000,185000,0x9b79ff,15000,3],[78000,62000,172000,0x5daeff,18000,4],
+    [-72000,-82000,205000,0xff8fc8,12500,3],[72000,-92000,198000,0x67e3d4,16500,4],
+    [-42000,128000,220000,0xffc18c,13000,2],[52000,-132000,215000,0x9bafff,19000,4],
+    [-84000,12000,245000,0x75aaff,17000,3],[84000,-18000,238000,0xe79cff,14500,3],
+    [-68000,30000,118000,0x6bd7ee,11500,4],[68000,42000,112000,0xffb36f,13500,3],
+    [-26000,-52000,275000,0xc58aff,18500,4],[30000,76000,286000,0x8ed7ff,15500,3],
+    [-78000,-108000,300000,0xffa5a5,14500,3],[78000,108000,310000,0x9be6bb,17000,4]
+  ];
+  galaxySpecs.forEach(([cx,cy,cz,color,radius,arms],index)=>{
+    const positions=[],colors=[],tint=new THREE.Color(color),count=620+(index%3)*140;
+    for(let i=0;i<count;i++){
+      const arm=i%arms,progress=Math.pow(Math.random(),.78);
+      const angle=progress*Math.PI*5+arm*Math.PI*2/arms+(Math.random()-.5)*.42;
+      const r=progress*radius,spread=(Math.random()-.5)*radius*.12;
+      positions.push(cx+Math.cos(angle)*r+Math.cos(angle+Math.PI/2)*spread,
+        cy+Math.sin(angle)*r*.48+Math.sin(angle+Math.PI/2)*spread*.5,
+        cz+(Math.random()-.5)*radius*.09);
+      const c=tint.clone().multiplyScalar(.45+Math.random()*.75);colors.push(c.r,c.g,c.b);
+    }
+    const geometry=new THREE.BufferGeometry();
+    geometry.setAttribute("position",new THREE.Float32BufferAttribute(positions,3));
+    geometry.setAttribute("color",new THREE.Float32BufferAttribute(colors,3));
+    universe.add(new THREE.Points(geometry,new THREE.PointsMaterial({size:480,vertexColors:true,transparent:true,opacity:.9,depthWrite:false,sizeAttenuation:true})));
+    const nebula=new THREE.Sprite(new THREE.SpriteMaterial({map:makeGlowTexture("rgba(255,255,255,.8)","rgba(255,255,255,0)"),color,transparent:true,opacity:.24,blending:THREE.AdditiveBlending,depthWrite:false}));
+    nebula.position.set(cx,cy,cz);nebula.scale.set(radius*3.8,radius*2.4,1);universe.add(nebula);
+    const core=new THREE.Sprite(new THREE.SpriteMaterial({map:makeGlowTexture("rgba(255,255,255,.9)","rgba(255,255,255,0)"),color,transparent:true,opacity:.34,blending:THREE.AdditiveBlending,depthWrite:false}));
+    core.position.set(cx,cy,cz);core.scale.set(radius*.72,radius*.72,1);universe.add(core);
+  });
+  function makeSingularity(x,color,glowColor,isWhite){
+    const hole=new THREE.Group();hole.position.set(x,0,132000);
+    hole.add(new THREE.Mesh(new THREE.SphereGeometry(isWhite?15500:14200,64,48),new THREE.MeshBasicMaterial({color:isWhite?0xf4f7ff:0x010106})));
+    const disk=new THREE.Mesh(new THREE.TorusGeometry(isWhite?28500:27000,isWhite?3600:2900,18,144),new THREE.MeshBasicMaterial({color,transparent:true,opacity:isWhite?.9:.86,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,depthWrite:false}));
+    disk.rotation.x=Math.PI*.37;hole.add(disk);
+    const inner=new THREE.Mesh(new THREE.TorusGeometry(19500,900,12,128),new THREE.MeshBasicMaterial({color:glowColor,transparent:true,opacity:.82,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,depthWrite:false}));
+    inner.rotation.x=Math.PI*.37;hole.add(inner);
+    const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:makeGlowTexture(isWhite?"rgba(255,255,255,.98)":"rgba(120,145,255,.8)","rgba(255,255,255,0)"),color:glowColor,transparent:true,opacity:isWhite?.72:.62,blending:THREE.AdditiveBlending,depthWrite:false}));
+    halo.scale.set(82000,82000,1);hole.add(halo);
+    const outer=new THREE.Mesh(new THREE.TorusGeometry(39000,850,8,144),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.32,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,depthWrite:false}));
+    outer.rotation.x=Math.PI*.37;hole.add(outer);universe.add(hole);
+    return {group:hole,disk,inner,outer};
+  }
+  const blackHole=makeSingularity(-50000,0xffa45f,0x7c9dff,false);
+  const whiteHole=makeSingularity(50000,0xe9f4ff,0x9edcff,true);
+  scene.add(universe);return {universe,blackHole,whiteHole};
+}
+
 function addCosmicBackdrop(){
-  const system=new THREE.Group();system.position.set(-27,14,-38);system.scale.setScalar(2.8);scene.add(system);
+  const system=new THREE.Group();system.position.set(-54,28,-76);system.scale.setScalar(2.8);scene.add(system);
   const sun=new THREE.Mesh(new THREE.SphereGeometry(2.4,64,48),new THREE.MeshBasicMaterial({color:0xffc36c}));
   system.add(sun);
   const sunGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:makeGlowTexture("rgba(255,224,165,.95)","rgba(255,115,35,0)"),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
@@ -262,7 +497,7 @@ function addCosmicBackdrop(){
   }
   rockGeometry.computeVertexNormals();
   const rockMaterial=new THREE.MeshStandardMaterial({color:0x96918a,roughness:.94,metalness:.015,flatShading:false});
-  const asteroids=new THREE.InstancedMesh(rockGeometry,rockMaterial,360);
+  const asteroids=new THREE.InstancedMesh(rockGeometry,rockMaterial,520);
   const dummy=new THREE.Object3D();
   let seed=918273;const random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
   for(let i=0;i<520;i++){
@@ -393,20 +628,22 @@ function addCosmicBackdrop(){
   });
   scene.add(farGalaxies);
   const deepSpace=addDeepSpaceDecor();
-  cosmicBackdrop={system,orbiters,belt,asteroids,meteorItems,blackHole,disk,innerDisk,ship,lowerNebula,deepSpace};
+  const distantSystems=addDistantSystems();
+  const outerUniverse=addOuterUniverse();
+  cosmicBackdrop={system,orbiters,belt,asteroids,meteorItems,blackHole,disk,innerDisk,ship,lowerNebula,deepSpace,distantSystems,outerUniverse};
 }
 function init3D(){
   scene=new THREE.Scene();scene.background=new THREE.Color("#101a35");
-  camera=new THREE.PerspectiveCamera(innerWidth<700?60:42,innerWidth/innerHeight,.1,360);if(innerWidth<700)targetZoom=5.8;camera.position.set(0,0,targetZoom);
-  renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:"high-performance"});
-  renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;stage.appendChild(renderer.domElement);
+  camera=new THREE.PerspectiveCamera(innerWidth<700?60:42,innerWidth/innerHeight,.1,600000);if(innerWidth<700)targetZoom=26.4;camera.position.set(0,0,targetZoom);
+  renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:"high-performance",logarithmicDepthBuffer:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;stage.appendChild(renderer.domElement);
   scene.add(new THREE.AmbientLight(0x9eb8df,1.4));
   const key=new THREE.DirectionalLight(0xd7e8ff,2.1);key.position.set(-5,7,9);scene.add(key);
   const rim=new THREE.PointLight(0x387bd2,26,30);rim.position.set(6,-3,-7);scene.add(rim);
-  globe=new THREE.Group();scene.add(globe);
-  const sphere=new THREE.Mesh(new THREE.SphereGeometry(4.9,64,48),new THREE.MeshStandardMaterial({color:0x0e1a2b,roughness:.78,metalness:.12,transparent:true,opacity:.93}));
+  globe=new THREE.Group();globe.scale.setScalar(1.35);scene.add(globe);
+  const sphere=new THREE.Mesh(new THREE.SphereGeometry(9.8,96,64),new THREE.MeshStandardMaterial({map:makeBattleworldTexture(),color:0xffffff,roughness:.86,metalness:.08}));
   globe.add(sphere);
-  const wire=new THREE.Mesh(new THREE.SphereGeometry(4.93,36,24),new THREE.MeshBasicMaterial({color:0x35547c,wireframe:true,transparent:true,opacity:.14}));globe.add(wire);
+  const wire=new THREE.Mesh(new THREE.SphereGeometry(9.86,48,32),new THREE.MeshBasicMaterial({color:0x8eb4d5,wireframe:true,transparent:true,opacity:.09}));globe.add(wire);
   makeStars();
   addCosmicBackdrop();
   cosmicClock = new THREE.Clock();
@@ -421,35 +658,38 @@ function init3D(){
 
 function addMovieTiles(){
   movieMeshes.forEach(m=>{globe.remove(m);m.material.map?.dispose();m.material.dispose();m.geometry.dispose()});movieMeshes.length=0;
+  const placements=buildMovieTerritoryPlacements(movies);
   const visible=movies.filter(m=>(activeCategory==="Barchasi"||m.category===activeCategory)&&m.title.toLowerCase().includes(searchInput.value.trim().toLowerCase()));
   const count=visible.length;
   visible.forEach((movie,i)=>{
-    const y=1-2*(i+.5)/Math.max(count,1),radius=Math.sqrt(1-y*y),theta=i*Math.PI*(3-Math.sqrt(5));
-    const normal=new THREE.Vector3(Math.cos(theta)*radius,y,Math.sin(theta)*radius);
-    const position=normal.clone().multiplyScalar(4.94);
+    const key=String(movie.id??movie.command??movie.title);
+    const placement=placements.get(key);
+    let normal=placement?.normal;
+    const tileScale=placement?.scale||1;
+    if(!normal){
+      const originalIndex=Math.max(0,movies.indexOf(movie));
+      const y=1-2*(originalIndex+.5)/Math.max(movies.length,1),radius=Math.sqrt(1-y*y),theta=originalIndex*Math.PI*(3-Math.sqrt(5));
+      normal=new THREE.Vector3(Math.cos(theta)*radius,y,Math.sin(theta)*radius);
+    }
+    const position=normal.clone().multiplyScalar(9.88);
     const material=new THREE.MeshBasicMaterial({map:makePosterTexture(movie,i),side:THREE.DoubleSide,transparent:true});
-    const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1.25,.79),material);
+    const mesh=new THREE.Mesh(new THREE.PlaneGeometry(.32*tileScale,.2016*tileScale),material);
     if(movie.poster_url){
       const loader=new THREE.TextureLoader();loader.setCrossOrigin("anonymous");
       loader.load(movie.poster_url,texture=>{
         texture.colorSpace=THREE.SRGBColorSpace;
-        // Posterning asl nisbatini saqlash: landscape, portrait yoki square.
         const imageWidth=texture.image?.naturalWidth||texture.image?.width||1;
         const imageHeight=texture.image?.naturalHeight||texture.image?.height||1;
-        const aspect=imageWidth/imageHeight;
-        const maxSide=1.25;
-        const tileWidth=aspect>=1?maxSide:maxSide*aspect;
-        const tileHeight=aspect>=1?maxSide/aspect:maxSide;
-        mesh.geometry.dispose();
-        mesh.geometry=new THREE.PlaneGeometry(tileWidth,tileHeight);
-        const crop=movie.crop_settings||{};const zoom=THREE.MathUtils.clamp(Number(crop.zoom)||1,1,3);
+        const aspect=imageWidth/imageHeight,maxSide=.32*tileScale;
+        const tileWidth=aspect>=1?maxSide:maxSide*aspect,tileHeight=aspect>=1?maxSide/aspect:maxSide;
+        mesh.geometry.dispose();mesh.geometry=new THREE.PlaneGeometry(tileWidth,tileHeight);
+        const crop=movie.crop_settings||{},zoom=THREE.MathUtils.clamp(Number(crop.zoom)||1,1,3);
         texture.repeat.set(1/zoom,1/zoom);
         texture.offset.set((1-1/zoom)*(0.5+(Number(crop.x)||0)/200),(1-1/zoom)*(0.5+(Number(crop.y)||0)/200));
         material.map?.dispose();material.map=texture;material.needsUpdate=true;
       },undefined,err=>console.warn("Poster yuklanmadi:",movie.title,err));
     }
     mesh.position.copy(position);
-    // Poster yuzasi sfera normaliga qaraydi, yuqori qirrasi esa global shimol tomonga yo'naladi.
     const posterUp=new THREE.Vector3(0,1,0);
     if(Math.abs(normal.dot(posterUp))>0.98)posterUp.set(0,0,1);
     const posterX=new THREE.Vector3().crossVectors(posterUp,normal).normalize();
@@ -477,14 +717,20 @@ function onPointerMove(e){
   if(pointers.size>=2){
     const pts=[...pointers.values()].slice(0,2);
     const distance=Math.hypot(pts[1].x-pts[0].x,pts[1].y-pts[0].y);
-    if(pinchStart>0)targetZoom=THREE.MathUtils.clamp(pinchZoom-(distance-pinchStart)*.04,innerWidth<700?4.62:4.62,innerWidth<700?30:24);
+    if(pinchStart>0)targetZoom=THREE.MathUtils.clamp(pinchZoom*pinchStart/Math.max(distance,1),MIN_ZOOM,MAX_ZOOM);
     return;
   }
   const dx=e.clientX-previous.x,dy=e.clientY-previous.y;
   if(Math.abs(dx)+Math.abs(dy)>6)pointerMoved=true;
   if(!document.body.classList.contains("menu-open")&&!detailBackdrop.classList.contains("open")){
-    cameraYaw-=dx*.0052;
-    cameraPitch=THREE.MathUtils.clamp(cameraPitch+dy*.0052,-1.45,1.45);
+    const zoomRadius=Math.max(camera.position.length(),MIN_ZOOM);
+    const zoomInProgress=THREE.MathUtils.clamp(
+      (Math.log(DEFAULT_ZOOM)-Math.log(zoomRadius))/(Math.log(DEFAULT_ZOOM)-Math.log(MIN_ZOOM)),0,1
+    );
+    const sensitivityPercent=100-(90*zoomInProgress); // Yaqin zoomda minimum 10%.
+    const dragSensitivity=.0052*(sensitivityPercent/100);
+    cameraYaw-=dx*dragSensitivity;
+    cameraPitch=THREE.MathUtils.clamp(cameraPitch+dy*dragSensitivity,-1.45,1.45);
   }
   lastX=e.clientX;lastY=e.clientY;
 }
@@ -495,15 +741,17 @@ function onPointerUp(e){
   if(wasSingle&&!pointerMoved)pickMovie(e);
   pointerMoved=false;
 }
-function onWheel(e){e.preventDefault();targetZoom=THREE.MathUtils.clamp(targetZoom+e.deltaY*.008,innerWidth<700?4.62:4.62,innerWidth<700?30:24)}
+function onWheel(e){e.preventDefault();targetZoom=THREE.MathUtils.clamp(targetZoom*Math.exp(e.deltaY*.0015),MIN_ZOOM,MAX_ZOOM)}
 function pickMovie(e){
   const rect=renderer.domElement.getBoundingClientRect();pointerNdc.x=((e.clientX-rect.left)/rect.width)*2-1;pointerNdc.y=-((e.clientY-rect.top)/rect.height)*2+1;
   raycaster.setFromCamera(pointerNdc,camera);const hits=raycaster.intersectObjects(movieMeshes,false);
   if(hits.length){const mesh=hits[0].object;const worldNormal=mesh.userData.normal.clone().applyQuaternion(globe.quaternion);if(worldNormal.dot(camera.position.clone().normalize())>-.15)openMovie(mesh.userData.movie)}
 }
 function animate(){
-  requestAnimationFrame(animate);
-  const orbitRadius=THREE.MathUtils.lerp(camera.position.length(),targetZoom,.09);
+  if(document.hidden||!renderer){animationFrameId=0;return;}
+  animationFrameId=requestAnimationFrame(animate);
+  const currentRadius=Math.max(camera.position.length(),MIN_ZOOM);
+  const orbitRadius=Math.exp(Math.log(currentRadius)+(Math.log(targetZoom)-Math.log(currentRadius))*.09);
   const cosPitch=Math.cos(cameraPitch);
   camera.position.set(
     orbitRadius*Math.sin(cameraYaw)*cosPitch,
@@ -511,11 +759,12 @@ function animate(){
     orbitRadius*Math.cos(cameraYaw)*cosPitch
   );
   camera.lookAt(0,0,0);
+  updateZoomControl();
   globe.rotation.y+=.00022;
   starField.rotation.y+=.000018;
   starField.children.forEach(layer=>{const t=cosmicClock.getElapsedTime()*layer.userData.twinkleSpeed+layer.userData.twinklePhase;layer.material.opacity=layer.userData.baseOpacity*(.82+.18*Math.sin(t));});
   if(moonOrbit&&cosmicClock){const t=cosmicClock.getElapsedTime();moonOrbit.rotation.y=t*.055;moonOrbit.rotation.x=.38+Math.sin(t*.12)*.035;}
-  if(cosmicBackdrop&&cosmicClock){const t=cosmicClock.getElapsedTime();cosmicBackdrop.orbiters.forEach((item,i)=>{item.orbit.rotation.y=t*item.speed+item.phase;item.planet.rotation.y=t*(.08+i*.006)});cosmicBackdrop.belt.rotation.y=t*.012;cosmicBackdrop.asteroids.rotation.y=t*.012;cosmicBackdrop.disk.rotation.z=t*.11;cosmicBackdrop.innerDisk.rotation.z=-t*.16;cosmicBackdrop.ship.position.y=21+Math.sin(t*.22)*.45;cosmicBackdrop.ship.rotation.y=.35+Math.sin(t*.12)*.025;cosmicBackdrop.lowerNebula.rotation.y=Math.sin(t*.025)*.025;cosmicBackdrop.meteorItems.forEach((m,i)=>{const q=(t*m.speed+m.phase)%1;m.group.position.set(20-q*44,12-q*24,-42-q*5);m.group.rotation.z=-.48;m.group.visible=q<.82;});}
+  if(cosmicBackdrop&&cosmicClock){const t=cosmicClock.getElapsedTime();cosmicBackdrop.orbiters.forEach((item,i)=>{item.orbit.rotation.y=t*item.speed+item.phase;item.planet.rotation.y=t*(.08+i*.006)});cosmicBackdrop.belt.rotation.y=t*.012;cosmicBackdrop.asteroids.rotation.y=t*.012;cosmicBackdrop.disk.rotation.z=t*.11;cosmicBackdrop.innerDisk.rotation.z=-t*.16;cosmicBackdrop.outerUniverse.blackHole.disk.rotation.z=t*.08;cosmicBackdrop.outerUniverse.blackHole.inner.rotation.z=-t*.12;cosmicBackdrop.outerUniverse.whiteHole.disk.rotation.z=-t*.07;cosmicBackdrop.outerUniverse.whiteHole.inner.rotation.z=t*.1;cosmicBackdrop.outerUniverse.whiteHole.outer.rotation.z=-t*.035;cosmicBackdrop.ship.position.y=21+Math.sin(t*.22)*.45;cosmicBackdrop.ship.rotation.y=.35+Math.sin(t*.12)*.025;cosmicBackdrop.lowerNebula.rotation.y=Math.sin(t*.025)*.025;cosmicBackdrop.meteorItems.forEach((m,i)=>{const q=(t*m.speed+m.phase)%1;m.group.position.set(20-q*44,12-q*24,-42-q*5);m.group.rotation.z=-.48;m.group.visible=q<.82;});}
   renderer.render(scene,camera);
 }
 function openMovie(movie){
@@ -524,6 +773,10 @@ function openMovie(movie){
   favoriteButton.disabled=!window.Telegram?.WebApp?.initData;
   detailTitle.textContent=movie.title;
   detailCategory.textContent=movie.category||"KINO";
+  const posterUrl=String(movie.poster_url||"").trim();
+  detailPoster.hidden=!posterUrl;
+  if(posterUrl){detailPoster.src=posterUrl;detailPoster.alt=movie.title+" poster";}
+  else{detailPoster.removeAttribute("src");detailPoster.alt="";}
   detailDescription.textContent=(movie.description||"").trim()||"Bu kino haqida tavsif hozircha qo‘shilmagan.";
   detailMeta.textContent=movie.release_year?String(movie.release_year):"";
   watchButton.href="#";
@@ -608,6 +861,8 @@ const telegramMovieLinks = {
 watchButton.addEventListener("click",async event=>{
   event.preventDefault();
   if(!selectedMesh?.command||watchButton.classList.contains("disabled"))return;
+  const initData=window.Telegram?.WebApp?.initData||"";
+  if(!initData){alert("Mini App’ni Telegram bot ichidan oching.");return}
   // Venom videolari yopiq Telegram guruhidagi xabarlarda turadi.
   // Bu yo‘l 3 GB fayllarni Worker orqali yuklab/yuborishni chetlab, Telegram xabarini ochadi.
   if(selectedMesh.command==="/venom"){
@@ -633,8 +888,6 @@ watchButton.addEventListener("click",async event=>{
     else window.location.href=groupLink;
     return;
   }
-  const initData=window.Telegram?.WebApp?.initData||"";
-  if(!initData){alert("Kino yuborish uchun Mini App’ni Telegram bot ichidan oching.");return}
   watchButton.textContent="YUBORILMOQDA…";
   watchButton.classList.add("disabled");
   try{
@@ -707,7 +960,11 @@ document.querySelector("#closeDetail").addEventListener("click",closeMovie);
 document.querySelector("#backButton").addEventListener("click",closeMovie);
 detailBackdrop.addEventListener("click",e=>{if(e.target===detailBackdrop)closeMovie()});
 window.addEventListener("keydown",e=>{if(e.key==="Escape"){closeMenu();closeMovie()}});
-window.addEventListener("resize",()=>{if(!renderer)return;camera.aspect=innerWidth/innerHeight;camera.fov=innerWidth<700?60:42;camera.updateProjectionMatrix();if(innerWidth<700)targetZoom=Math.min(targetZoom,5.8);renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.6))});
+window.addEventListener("resize",()=>{if(!renderer)return;camera.aspect=innerWidth/innerHeight;camera.fov=innerWidth<700?60:42;camera.updateProjectionMatrix();targetZoom=Math.max(targetZoom,MIN_ZOOM);renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.6))});
+document.addEventListener("visibilitychange",()=>{
+  if(document.hidden){if(animationFrameId)cancelAnimationFrame(animationFrameId);animationFrameId=0;return;}
+  if(!animationFrameId&&renderer)animate();
+});
 
 async function start(){
   try{
@@ -720,6 +977,24 @@ async function start(){
       console.warn("D1 yuklanmadi, movies.json fallback:",apiError);
       const response=await fetch("./movies.json",{cache:"no-store"});if(!response.ok)throw new Error("D1 API ham, movies.json ham yuklanmadi");
       const data=await response.json();movies=Array.isArray(data.movies)?data.movies:[];
+    }
+    // Deployed API compatibility: derive movie territories from /planets when /movies lacks planet_slug.
+    try{
+      const territoryResponse=await fetch("https://kino-shari-admin-api.akobir-orolov2010.workers.dev/planets",{cache:"no-store"});
+      if(territoryResponse.ok){
+        const territoryData=await territoryResponse.json();
+        const territoryByMovie=new Map();
+        (Array.isArray(territoryData.planets)?territoryData.planets:[]).forEach(planet=>{
+          (Array.isArray(planet.movie_ids)?planet.movie_ids:[]).forEach(id=>territoryByMovie.set(String(id),planet));
+        });
+        movies=movies.map(movie=>{
+          if(movie.planet_slug||movie.planetSlug||movie.territory_slug)return movie;
+          const planet=territoryByMovie.get(String(movie.id));
+          return planet?{...movie,planet_id:planet.id,planet_slug:planet.slug,planet_name:planet.name}:movie;
+        });
+      }
+    }catch(territoryError){
+      console.warn("Davlatlar ro‘yxati yuklanmadi; mavjud kino ma’lumotlari ishlatiladi:",territoryError);
     }
     window.Telegram?.WebApp?.ready();
     window.Telegram?.WebApp?.expand();
