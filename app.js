@@ -692,7 +692,7 @@ function onPointerMove(e){
   const dx=e.clientX-previous.x,dy=e.clientY-previous.y;
   if(Math.abs(dx)+Math.abs(dy)>6)pointerMoved=true;
   if(!document.body.classList.contains("menu-open")&&!detailBackdrop.classList.contains("open")){
-    const dragSensitivity=.00208; // Oldingi sezgirlikning 40 foizi.
+    const dragSensitivity=.00026; // Dastlabki sezgirlikning 5 foizi.
     cameraYaw-=dx*dragSensitivity;
     cameraPitch=THREE.MathUtils.clamp(cameraPitch+dy*dragSensitivity,-1.45,1.45);
   }
