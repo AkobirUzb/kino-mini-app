@@ -173,22 +173,22 @@ function addCosmicBackdrop(){
     [5.4,.38,0x397ac1,"#164d85","#62b5b0",0x559be8],
     [7.0,.29,0xb85c42,"#873e31","#d58a68",0],
     [10.0,1.15,0xd2a476,"#ad7954","#e6c69c",0],
-    [13.1,.92,0xd9c38e,"#ad9469","#e9d6a7",0],
-    [16.0,.66,0x8bd4d9,"#4d9da8","#b1eeee",0x77dce8],
-    [19.0,.62,0x416bd1,"#2547a1","#6c9bf0",0x527eff],
-    [22.0,.16,0xb8a99a,"#857b75","#d4c8ba",0]
+    [12.6,1.12,0xd9c38e,"#9b7950","#f0d8a0",0],
+    [15.2,.86,0x8bd4d9,"#287c86","#c6f4e8",0x77dce8],
+    [18.0,.82,0x416bd1,"#193b8d","#8bb5ff",0x527eff],
+    [21.0,.28,0xb8a99a,"#746b65","#e0d1c2",0]
   ];
   const orbiters=[];
   specs.forEach((spec,i)=>{
     const [distance,radius,color,base,accent,atmosphere]=spec;
     const orbit=new THREE.Group();orbit.rotation.x=.12+(i%3)*.055;orbit.rotation.z=(i-4)*.018;system.add(orbit);
-    const planet=new THREE.Mesh(new THREE.SphereGeometry(radius,48,36),new THREE.MeshStandardMaterial({map:makePlanetSurface(i+17,base,accent),color,roughness:.88,metalness:.02}));
+    const planet=new THREE.Mesh(new THREE.SphereGeometry(radius,48,36),new THREE.MeshStandardMaterial({map:makePlanetSurface(i+17,base,accent),color,roughness:.96,metalness:.01}));
     planet.position.x=distance;orbit.add(planet);
     if(i===5){
       const ring=new THREE.Mesh(new THREE.RingGeometry(radius*1.35,radius*2.25,96),new THREE.MeshStandardMaterial({color:0xc9b88f,roughness:1,metalness:0,side:THREE.DoubleSide,transparent:true,opacity:.78}));
       ring.rotation.x=Math.PI/2.35;planet.add(ring);
     }
-    if(atmosphere)addAtmosphere(planet,radius,atmosphere,.2);
+    if(atmosphere)addAtmosphere(planet,radius,atmosphere,.32);
     orbiters.push({orbit,planet,speed:.018/(.55+i*.35),phase:i*.82});
   });
   const beltGeometry=new THREE.BufferGeometry();const beltPositions=[];
@@ -196,24 +196,29 @@ function addCosmicBackdrop(){
   beltGeometry.setAttribute("position",new THREE.Float32BufferAttribute(beltPositions,3));
   const belt=new THREE.Points(beltGeometry,new THREE.PointsMaterial({color:0xb5a99a,size:.035,transparent:true,opacity:.5,depthWrite:false}));system.add(belt);
   // Real 3D asteroid bodies layered over the distant dust belt.
-  const rockGeometry=new THREE.IcosahedronGeometry(1,1);
+  const rockGeometry=new THREE.IcosahedronGeometry(1,3);
   const rockPos=rockGeometry.attributes.position;
+  // Broad, rounded geological variation rather than sharp folded-paper facets.
   for(let v=0;v<rockPos.count;v++){
     const p=new THREE.Vector3().fromBufferAttribute(rockPos,v);
-    const wobble=1+Math.sin(v*12.73+3)*.16+Math.cos(v*4.91)*.09;
-    p.multiplyScalar(wobble);rockPos.setXYZ(v,p.x,p.y,p.z);
+    const n=p.clone().normalize();
+    const broad=Math.sin(n.x*7.1+n.y*3.7)*Math.cos(n.z*6.3-n.x*2.4);
+    const medium=Math.sin(n.y*13.2+n.z*8.4)*Math.cos(n.x*10.1);
+    const fine=Math.sin(n.x*24.0+n.y*18.0+n.z*16.0);
+    const radius=1+broad*.105+medium*.042+fine*.012;
+    p.copy(n.multiplyScalar(radius));rockPos.setXYZ(v,p.x,p.y,p.z);
   }
   rockGeometry.computeVertexNormals();
-  const rockMaterial=new THREE.MeshStandardMaterial({color:0x8d8983,roughness:1,metalness:.02,flatShading:true});
-  const asteroids=new THREE.InstancedMesh(rockGeometry,rockMaterial,520);
+  const rockMaterial=new THREE.MeshStandardMaterial({color:0x96918a,roughness:.94,metalness:.015,flatShading:false});
+  const asteroids=new THREE.InstancedMesh(rockGeometry,rockMaterial,360);
   const dummy=new THREE.Object3D();
   let seed=918273;const random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
   for(let i=0;i<520;i++){
     const angle=random()*Math.PI*2,r=8.05+random()*1.35;
     dummy.position.set(Math.cos(angle)*r,(random()-.5)*.62,Math.sin(angle)*r);
     dummy.rotation.set(random()*Math.PI,random()*Math.PI,random()*Math.PI);
-    const size=.045+Math.pow(random(),2)*.19;
-    dummy.scale.set(size*(.7+random()*.8),size*(.55+random()*.65),size*(.7+random()*.8));
+    const size=.055+Math.pow(random(),1.65)*.24;
+    dummy.scale.set(size*(.78+random()*.5),size*(.72+random()*.42),size*(.8+random()*.48));
     dummy.updateMatrix();asteroids.setMatrixAt(i,dummy.matrix);
   }
   asteroids.instanceMatrix.needsUpdate=true;system.add(asteroids);
