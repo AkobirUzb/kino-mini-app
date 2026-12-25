@@ -424,6 +424,7 @@ function init3D(){
   cosmicClock = new THREE.Clock();
   addMovieTiles();
   createPlanetMap();
+  globe.visible=false; // Galaktika boshida kino shari bir kadrga chaqnab ko‘rinmasin.
   planetBackButton=createPlanetBackButton();
   renderer.domElement.addEventListener("pointerdown",onPointerDown);
   renderer.domElement.addEventListener("pointermove",onPointerMove);
