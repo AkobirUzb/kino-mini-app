@@ -35,6 +35,36 @@ const movieMeshes = [];
 const categoryNames = ["Barchasi","Marvel","Action","Comedy","Other"];
 const colors = {Marvel:"#426ca6",Action:"#a34c3c",Comedy:"#9a7541",Other:"#4d7771"};
 const MIN_ZOOM=14.3,MAX_ZOOM=500000;
+const DEFAULT_ZOOM=24.4;
+const zoomSlider=document.querySelector("#zoomSlider");
+const zoomPercent=document.querySelector("#zoomPercent");
+const zoomOutButton=document.querySelector("#zoomOut");
+const zoomInButton=document.querySelector("#zoomIn");
+let lastZoomLabel="";
+
+
+function getZoomSliderValue(radius){
+  return Math.round((Math.log(MAX_ZOOM)-Math.log(radius))/(Math.log(MAX_ZOOM)-Math.log(MIN_ZOOM))*100);
+}
+function getZoomPercent(radius){
+  return Math.max(.01,DEFAULT_ZOOM/radius*100);
+}
+function updateZoomControl(){
+  if(!zoomSlider||!zoomPercent)return;
+  const radius=Math.max(camera?.position.length()||targetZoom,MIN_ZOOM);
+  const sliderValue=String(getZoomSliderValue(radius));
+  if(zoomSlider.value!==sliderValue)zoomSlider.value=sliderValue;
+  const percent=getZoomPercent(radius);
+  const label=percent>=100?Math.round(percent)+"%":percent>=10?percent.toFixed(1)+"%":percent.toFixed(2)+"%";
+  if(label!==lastZoomLabel){zoomPercent.textContent=label;lastZoomLabel=label;}
+}
+function setZoomFromSlider(value){
+  const t=THREE.MathUtils.clamp(Number(value)/100,0,1);
+  targetZoom=Math.exp(Math.log(MAX_ZOOM)-(Math.log(MAX_ZOOM)-Math.log(MIN_ZOOM))*t);
+}
+zoomSlider?.addEventListener("input",()=>setZoomFromSlider(zoomSlider.value));
+zoomOutButton?.addEventListener("click",()=>{targetZoom=THREE.MathUtils.clamp(targetZoom*1.25,MIN_ZOOM,MAX_ZOOM)});
+zoomInButton?.addEventListener("click",()=>{targetZoom=THREE.MathUtils.clamp(targetZoom/1.25,MIN_ZOOM,MAX_ZOOM)});
 
 const BATTLEWORLD_MAP_SIZE={width:2048,height:1024};
 const BATTLEWORLD_TERRITORY_DEFS=[
@@ -693,15 +723,11 @@ function onPointerMove(e){
   if(Math.abs(dx)+Math.abs(dy)>6)pointerMoved=true;
   if(!document.body.classList.contains("menu-open")&&!detailBackdrop.classList.contains("open")){
     const zoomRadius=Math.max(camera.position.length(),MIN_ZOOM);
-    let sensitivity;
-    if(zoomRadius<=24.4){
-      const t=THREE.MathUtils.clamp((Math.log(zoomRadius)-Math.log(MIN_ZOOM))/(Math.log(24.4)-Math.log(MIN_ZOOM)),0,1);
-      sensitivity=.5+(20-.5)*t;
-    }else{
-      const t=THREE.MathUtils.clamp((Math.log(zoomRadius)-Math.log(24.4))/(Math.log(MAX_ZOOM)-Math.log(24.4)),0,1);
-      sensitivity=20+20*t;
-    }
-    const dragSensitivity=.00026*sensitivity; // 20 = avvalgi standart sezgirlik.
+    const zoomInProgress=THREE.MathUtils.clamp(
+      (Math.log(DEFAULT_ZOOM)-Math.log(zoomRadius))/(Math.log(DEFAULT_ZOOM)-Math.log(MIN_ZOOM)),0,1
+    );
+    const sensitivityPercent=100-(99.9*zoomInProgress);
+    const dragSensitivity=.0052*(sensitivityPercent/100);
     cameraYaw-=dx*dragSensitivity;
     cameraPitch=THREE.MathUtils.clamp(cameraPitch+dy*dragSensitivity,-1.45,1.45);
   }
@@ -732,6 +758,7 @@ function animate(){
     orbitRadius*Math.cos(cameraYaw)*cosPitch
   );
   camera.lookAt(0,0,0);
+  updateZoomControl();
   globe.rotation.y+=.00022;
   starField.rotation.y+=.000018;
   starField.children.forEach(layer=>{const t=cosmicClock.getElapsedTime()*layer.userData.twinkleSpeed+layer.userData.twinklePhase;layer.material.opacity=layer.userData.baseOpacity*(.82+.18*Math.sin(t));});
