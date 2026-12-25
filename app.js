@@ -474,7 +474,11 @@ const telegramMovieLinks = {
   "Blade 3": "https://t.me/c/5944608281/633/637",
   "Vakanda közlari": "https://t.me/c/5944608281/41/642",
   "Qora pantera 1": "https://t.me/c/5944608281/640/646",
-  "Qora pantera 2": "https://t.me/c/5944608281/640/647"
+  "Qora pantera 2": "https://t.me/c/5944608281/640/647",
+  "Spider-Woman": "https://t.me/c/5944608281/290/318",
+  "Spider-Man Noir": "https://t.me/c/5944608281/290/319",
+  "Örgimchak odam: Olamlar aro (Into the Spider-Verse)": "https://t.me/c/5944608281/290/330",
+  "Örgimchak odam: Olamlar to‘ri (Across the Spider-Verse)": "https://t.me/c/5944608281/290/331"
 };
 
 watchButton.addEventListener("click",async event=>{
