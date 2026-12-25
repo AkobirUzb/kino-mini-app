@@ -30,7 +30,18 @@ let cameraYaw = 0, cameraPitch = 0.08, cameraVelocityX = 0, cameraVelocityY = 0;
 let pinchDistance = 0, targetZoom = 10.8, selectedMesh = null;
 const raycaster = new THREE.Raycaster();
 const pointerNdc = new THREE.Vector2();
-const movieMeshes = [];
+const movieMeshes = [];\nlet planetCatalog = [];
+let planetMeshes = [];
+let activePlanet = null;
+let viewMode = "galaxy";
+let cameraFocus = new THREE.Vector3(0,0,0);
+let targetFocus = new THREE.Vector3(0,0,0);
+let flightTarget = null;
+let returnCamera = null;
+let planetBackButton = null;
+const planetRaycaster = new THREE.Raycaster();
+const planetNdc = new THREE.Vector2();
+
 const categoryNames = ["Barchasi","Marvel","Action","Comedy","Other"];
 const colors = {Marvel:"#426ca6",Action:"#a34c3c",Comedy:"#9a7541",Other:"#4d7771"};
 
@@ -397,7 +408,7 @@ function addCosmicBackdrop(){
 }
 function init3D(){
   scene=new THREE.Scene();scene.background=new THREE.Color("#101a35");
-  camera=new THREE.PerspectiveCamera(innerWidth<700?60:42,innerWidth/innerHeight,.1,360);if(innerWidth<700)targetZoom=5.8;camera.position.set(0,0,targetZoom);
+  camera=new THREE.PerspectiveCamera(innerWidth<700?60:42,innerWidth/innerHeight,.1,360);if(innerWidth<700)targetZoom=5.8;camera.position.set(0,0,26);targetZoom=26;
   renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:"high-performance"});
   renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;stage.appendChild(renderer.domElement);
   scene.add(new THREE.AmbientLight(0x9eb8df,1.4));
@@ -421,7 +432,10 @@ function init3D(){
 
 function addMovieTiles(){
   movieMeshes.forEach(m=>{globe.remove(m);m.material.map?.dispose();m.material.dispose();m.geometry.dispose()});movieMeshes.length=0;
-  const visible=movies.filter(m=>(activeCategory==="Barchasi"||m.category===activeCategory)&&m.title.toLowerCase().includes(searchInput.value.trim().toLowerCase()));
+  const allowedIds = activePlanet?.movie_ids?.length ? new Set(activePlanet.movie_ids.map(Number)) : null;
+  const visible=movies.filter(m=>(!activePlanet || (allowedIds && allowedIds.has(Number(m.id)))) &&
+    (activePlanet || activeCategory==="Barchasi"||m.category===activeCategory) &&
+    m.title.toLowerCase().includes(searchInput.value.trim().toLowerCase()));
   const count=visible.length;
   visible.forEach((movie,i)=>{
     const y=1-2*(i+.5)/Math.max(count,1),radius=Math.sqrt(1-y*y),theta=i*Math.PI*(3-Math.sqrt(5));
@@ -460,7 +474,85 @@ function addMovieTiles(){
   });
 }
 
-function onPointerDown(e){
+function createPlanetBackButton(){
+  const button=document.createElement("button");
+  button.textContent="← Galaktikaga qaytish";
+  button.style.cssText="position:fixed;z-index:7;top:max(18px,env(safe-area-inset-top));right:18px;padding:12px 16px;border:1px solid rgba(185,205,255,.24);border-radius:14px;background:rgba(10,16,29,.86);backdrop-filter:blur(16px);color:#fff;font:600 13px system-ui;display:none;cursor:pointer";
+  button.addEventListener("click",exitPlanet);
+  document.body.appendChild(button);
+  return button;
+}
+function createPlanetMap(){
+  const fallback=[
+    ["marvel","Marvel","universe","#b84b55"],["dc","DC","universe","#4777bd"],
+    ["fantasy","Fantasy","genre","#8b69cf"],["magic","Sehrgarlik","genre","#9b6bd1"],
+    ["horror","Horror","genre","#a33d45"],["sci-fi","Sci-Fi","genre","#4d9bc7"],
+    ["action","Action","genre","#cf8144"],["adventure","Adventure","genre","#58a78b"],
+    ["disney-animation","Disney Animation","studio","#6c9be8"],["pixar","Pixar","studio","#e2a74d"],
+    ["universal","Universal Pictures","studio","#7896b2"],["warner-bros","Warner Bros.","studio","#7c8eb8"]
+  ].map((p,i)=>({slug:p[0],name:p[1],planet_type:p[2],accent_color:p[3],movie_ids:[]}));
+  const paint=items=>{
+    planetMeshes.forEach(m=>scene.remove(m));planetMeshes=[];
+    const radius=12.4;
+    items.forEach((planet,i)=>{
+      const angle=(i/items.length)*Math.PI*2-Math.PI/2;
+      const group=new THREE.Group();
+      group.position.set(Math.cos(angle)*radius,Math.sin(angle)*radius*.72,-1.5-Math.sin(angle*2)*1.2);
+      const color=new THREE.Color(planet.accent_color||"#7799bb");
+      const sphere=new THREE.Mesh(new THREE.SphereGeometry(1.05,36,28),new THREE.MeshStandardMaterial({color,roughness:.84,metalness:.08}));
+      group.add(sphere);
+      const halo=new THREE.Mesh(new THREE.SphereGeometry(1.16,32,24),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.16,side:THREE.BackSide,blending:THREE.AdditiveBlending,depthWrite:false}));
+      group.add(halo);
+      const ring=new THREE.Mesh(new THREE.RingGeometry(1.35,1.42,64),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.35,side:THREE.DoubleSide}));
+      ring.rotation.x=Math.PI/2.5;group.add(ring);
+      group.userData.planet=planet;group.userData.baseY=group.position.y;
+      scene.add(group);planetMeshes.push(group);
+    });
+  };
+  paint(fallback);
+  fetch("https://kino-shari-admin-api.akobir-orolov2010.workers.dev/planets",{cache:"no-store"})
+    .then(r=>{if(!r.ok)throw new Error("Planet API error");return r.json()})
+    .then(data=>{if(Array.isArray(data.planets)&&data.planets.length){planetCatalog=data.planets;paint(planetCatalog)}})
+    .catch(error=>console.warn("Planet katalogi fallback rejimida:",error));
+}
+function enterPlanet(planet){
+  if(viewMode!=="galaxy")return;
+  activePlanet=planet;viewMode="flight";
+  returnCamera={position:camera.position.clone(),focus:cameraFocus.clone(),zoom:targetZoom,yaw:cameraYaw,pitch:cameraPitch};
+  const destination=planetMeshes.find(m=>m.userData.planet.slug===planet.slug);
+  if(!destination)return;
+  const world=destination.getWorldPosition(new THREE.Vector3());
+  targetFocus.copy(world);
+  flightTarget={position:world.clone().add(new THREE.Vector3(0,0,11.5)),focus:world.clone()};
+  planetMeshes.forEach(m=>m.visible=false);
+  globe.position.copy(world);
+  globe.visible=true;
+  addMovieTiles();
+  planetBackButton.style.display="block";
+  hint.textContent=planet.movie_count>0?planet.name+" · Kino Sharini aylantiring":"Tez orada · "+planet.name;
+  if(!planet.movie_ids?.length){
+    const empty=document.createElement("div");empty.id="emptyPlanetNotice";empty.textContent="TEZ ORADA";
+    empty.style.cssText="position:fixed;z-index:4;left:50%;top:18%;transform:translateX(-50%);padding:10px 18px;border:1px solid rgba(185,205,255,.3);border-radius:999px;background:rgba(10,16,29,.8);color:#dceaff;font:700 12px system-ui;letter-spacing:.16em";
+    document.body.appendChild(empty);
+  }
+}
+function exitPlanet(){
+  if(viewMode==="galaxy"||!returnCamera)return;
+  viewMode="return";flightTarget={position:returnCamera.position.clone(),focus:returnCamera.focus.clone()};
+  activePlanet=null;addMovieTiles();
+  planetMeshes.forEach(m=>m.visible=true);
+  planetBackButton.style.display="none";
+  document.querySelector("#emptyPlanetNotice")?.remove();
+  hint.textContent="Sayyorani tanlang · galaktikani aylantiring";
+}
+function pickPlanet(e){
+  const rect=renderer.domElement.getBoundingClientRect();
+  planetNdc.x=((e.clientX-rect.left)/rect.width)*2-1;planetNdc.y=-((e.clientY-rect.top)/rect.height)*2+1;
+  planetRaycaster.setFromCamera(planetNdc,camera);
+  const hits=planetRaycaster.intersectObjects(planetMeshes.flatMap(g=>g.children),true);
+  if(hits.length){let node=hits[0].object;while(node&&!node.userData.planet)node=node.parent;if(node?.userData.planet)enterPlanet(node.userData.planet)}
+}
+\nfunction onPointerDown(e){
   renderer.domElement.setPointerCapture(e.pointerId);
   pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(pointers.size===1){lastX=e.clientX;lastY=e.clientY;velocityX=velocityY=0;pointerMoved=false}
@@ -492,7 +584,7 @@ function onPointerUp(e){
   const wasSingle=pointers.size===1;
   pointers.delete(e.pointerId);
   if(pointers.size<2)pinchStart=0;
-  if(wasSingle&&!pointerMoved)pickMovie(e);
+  if(wasSingle&&!pointerMoved){if(viewMode==="galaxy")pickPlanet(e);else if(viewMode==="planet")pickMovie(e)}
   pointerMoved=false;
 }
 function onWheel(e){e.preventDefault();targetZoom=THREE.MathUtils.clamp(targetZoom+e.deltaY*.008,innerWidth<700?4.62:4.62,innerWidth<700?30:24)}
@@ -503,15 +595,29 @@ function pickMovie(e){
 }
 function animate(){
   requestAnimationFrame(animate);
-  const orbitRadius=THREE.MathUtils.lerp(camera.position.length(),targetZoom,.09);
-  const cosPitch=Math.cos(cameraPitch);
-  camera.position.set(
-    orbitRadius*Math.sin(cameraYaw)*cosPitch,
-    orbitRadius*Math.sin(cameraPitch),
-    orbitRadius*Math.cos(cameraYaw)*cosPitch
-  );
-  camera.lookAt(0,0,0);
-  globe.rotation.y+=.00022;
+  if(flightTarget){
+    camera.position.lerp(flightTarget.position,.055);
+    cameraFocus.lerp(flightTarget.focus,.055);
+    camera.lookAt(cameraFocus);
+    if(camera.position.distanceTo(flightTarget.position)<.12 && cameraFocus.distanceTo(flightTarget.focus)<.12){
+      camera.position.copy(flightTarget.position);cameraFocus.copy(flightTarget.focus);
+      if(viewMode==="flight")viewMode="planet";
+      else if(viewMode==="return"){viewMode="galaxy";returnCamera=null}
+      flightTarget=null;
+    }
+  }else{
+    const orbitRadius=THREE.MathUtils.lerp(camera.position.distanceTo(cameraFocus),viewMode==="planet"?11.5:26,.09);
+    const cosPitch=Math.cos(cameraPitch);
+    camera.position.set(
+      cameraFocus.x+orbitRadius*Math.sin(cameraYaw)*cosPitch,
+      cameraFocus.y+orbitRadius*Math.sin(cameraPitch),
+      cameraFocus.z+orbitRadius*Math.cos(cameraYaw)*cosPitch
+    );
+    camera.lookAt(cameraFocus);
+  }
+  if(viewMode==="galaxy")planetMeshes.forEach((p,i)=>{p.rotation.y+=.0012;p.position.y=p.userData.baseY+Math.sin(cosmicClock.getElapsedTime()*.5+i)*.12});
+  globe.visible=viewMode!=="galaxy";
+  if(viewMode!=="galaxy")globe.rotation.y+=.00022;
   starField.rotation.y+=.000018;
   starField.children.forEach(layer=>{const t=cosmicClock.getElapsedTime()*layer.userData.twinkleSpeed+layer.userData.twinklePhase;layer.material.opacity=layer.userData.baseOpacity*(.82+.18*Math.sin(t));});
   if(moonOrbit&&cosmicClock){const t=cosmicClock.getElapsedTime();moonOrbit.rotation.y=t*.055;moonOrbit.rotation.x=.38+Math.sin(t*.12)*.035;}
