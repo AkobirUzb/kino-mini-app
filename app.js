@@ -406,7 +406,7 @@ function addOuterUniverse(){
     const inner=new THREE.Mesh(new THREE.TorusGeometry(19500,900,12,128),new THREE.MeshBasicMaterial({color:glowColor,transparent:true,opacity:.82,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,depthWrite:false}));
     inner.rotation.x=Math.PI*.37;hole.add(inner);
     const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:makeGlowTexture(isWhite?"rgba(255,255,255,.98)":"rgba(120,145,255,.8)","rgba(255,255,255,0)"),color:glowColor,transparent:true,opacity:isWhite?.72:.62,blending:THREE.AdditiveBlending,depthWrite:false}));
-    halo.scale.set(92000,92000,1);hole.add(halo);
+    halo.scale.set(82000,82000,1);hole.add(halo);
     const outer=new THREE.Mesh(new THREE.TorusGeometry(39000,850,8,144),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.32,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,depthWrite:false}));
     outer.rotation.x=Math.PI*.37;hole.add(outer);universe.add(hole);
     return {group:hole,disk,inner,outer};
