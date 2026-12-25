@@ -32,6 +32,7 @@
     .search-wrap{margin-top:22px}.search-wrap input{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px 13px;background:#111b2c;color:white;font-size:14px;outline:none}.search-wrap input:focus{border-color:rgba(130,184,255,.6)}
     .detail-backdrop{position:fixed;z-index:12;inset:0;background:rgba(2,5,12,.72);backdrop-filter:blur(9px);display:none;align-items:center;justify-content:center;padding:22px}.detail-backdrop.open{display:flex}
     .detail{width:min(420px,100%);border:1px solid var(--line);border-radius:22px;background:linear-gradient(145deg,#17243a,#0c1322 65%);padding:23px;box-shadow:0 24px 90px #0009}
+    .detail-poster{display:block;width:100%;max-height:280px;object-fit:contain;object-position:center;margin:12px 0 16px;border-radius:12px;background:rgba(255,255,255,.035)}.detail-poster[hidden]{display:none}
     .detail-kicker{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:#8fbaff}.detail h2{font-size:27px;line-height:1.12;margin:10px 0}.detail p{font-size:13px;line-height:1.6;color:#aab7cb;margin:0 0 20px}.detail-actions{display:flex;gap:9px}.detail button{border:1px solid var(--line);border-radius:12px;padding:12px 15px;color:white;background:#1a2a43;font-weight:650;cursor:pointer}.detail button.primary,.detail-actions a.primary{background:#dceaff;color:#101a2b;border-color:#dceaff}.detail-actions a{display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:12px;padding:12px 15px;font-weight:650;text-decoration:none}.detail-actions a.disabled{opacity:.45;pointer-events:none}.detail button:disabled{opacity:.45;cursor:not-allowed}
     .close-detail{float:right;background:transparent!important;padding:6px 9px!important}
     @media(min-width:700px){.menu-button{left:24px;top:24px}.hint{bottom:28px}}
@@ -61,6 +62,8 @@
     <section class="detail" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
       <button class="close-detail" id="closeDetail" aria-label="Yopish">✕</button>
       <div class="detail-kicker" id="detailCategory">KINO</div>
+      <img class="detail-poster" id="detailPoster" alt="" hidden loading="eager" referrerpolicy="no-referrer">
+
       <h2 id="detailTitle"></h2>
       <div class="detail-meta" id="detailMeta"></div><p id="detailDescription">Kino tavsifi yuklanmoqda...</p>
       <button class="favorite-button" id="favoriteButton" disabled>♡ Sevimlilarga qo‘shish</button><div class="detail-actions"><a class="primary" id="watchButton" href="https://t.me/qasoskorlar_5bot">▶ TOMOSHA QILISH</a><button id="backButton">Ortga</button></div>
