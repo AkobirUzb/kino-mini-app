@@ -27,13 +27,13 @@ let activeCategory = "Barchasi";
 let scene, camera, renderer, globe, starField, moonOrbit, cosmicClock, cosmicBackdrop;
 let pointers = new Map(), lastX = 0, lastY = 0, velocityX = 0, velocityY = 0, pinchStart = 0, pinchZoom = 0, pointerMoved = false;
 let cameraYaw = 0, cameraPitch = 0.08, cameraVelocityX = 0, cameraVelocityY = 0;
-let pinchDistance = 0, targetZoom = 12.2, selectedMesh = null;
+let pinchDistance = 0, targetZoom = 24.4, selectedMesh = null;
 const raycaster = new THREE.Raycaster();
 const pointerNdc = new THREE.Vector2();
 const movieMeshes = [];
 const categoryNames = ["Barchasi","Marvel","Action","Comedy","Other"];
 const colors = {Marvel:"#426ca6",Action:"#a34c3c",Comedy:"#9a7541",Other:"#4d7771"};
-const MIN_ZOOM=7.15,MAX_ZOOM=250000;
+const MIN_ZOOM=14.3,MAX_ZOOM=500000;
 
 function makePosterTexture(movie,index){
   const canvas=document.createElement("canvas");canvas.width=512;canvas.height=320;
@@ -439,16 +439,16 @@ function addCosmicBackdrop(){
 }
 function init3D(){
   scene=new THREE.Scene();scene.background=new THREE.Color("#101a35");
-  camera=new THREE.PerspectiveCamera(innerWidth<700?60:42,innerWidth/innerHeight,.1,300000);if(innerWidth<700)targetZoom=13.2;camera.position.set(0,0,targetZoom);
+  camera=new THREE.PerspectiveCamera(innerWidth<700?60:42,innerWidth/innerHeight,.1,600000);if(innerWidth<700)targetZoom=26.4;camera.position.set(0,0,targetZoom);
   renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:"high-performance",logarithmicDepthBuffer:true});
   renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;stage.appendChild(renderer.domElement);
   scene.add(new THREE.AmbientLight(0x9eb8df,1.4));
   const key=new THREE.DirectionalLight(0xd7e8ff,2.1);key.position.set(-5,7,9);scene.add(key);
   const rim=new THREE.PointLight(0x387bd2,26,30);rim.position.set(6,-3,-7);scene.add(rim);
   globe=new THREE.Group();globe.scale.setScalar(1.35);scene.add(globe);
-  const sphere=new THREE.Mesh(new THREE.SphereGeometry(4.9,96,64),new THREE.MeshStandardMaterial({map:makeBattleworldTexture(),color:0xffffff,roughness:.86,metalness:.08}));
+  const sphere=new THREE.Mesh(new THREE.SphereGeometry(9.8,96,64),new THREE.MeshStandardMaterial({map:makeBattleworldTexture(),color:0xffffff,roughness:.86,metalness:.08}));
   globe.add(sphere);
-  const wire=new THREE.Mesh(new THREE.SphereGeometry(4.93,48,32),new THREE.MeshBasicMaterial({color:0x8eb4d5,wireframe:true,transparent:true,opacity:.09}));globe.add(wire);
+  const wire=new THREE.Mesh(new THREE.SphereGeometry(9.86,48,32),new THREE.MeshBasicMaterial({color:0x8eb4d5,wireframe:true,transparent:true,opacity:.09}));globe.add(wire);
   makeStars();
   addCosmicBackdrop();
   cosmicClock = new THREE.Clock();
@@ -468,9 +468,9 @@ function addMovieTiles(){
   visible.forEach((movie,i)=>{
     const y=1-2*(i+.5)/Math.max(count,1),radius=Math.sqrt(1-y*y),theta=i*Math.PI*(3-Math.sqrt(5));
     const normal=new THREE.Vector3(Math.cos(theta)*radius,y,Math.sin(theta)*radius);
-    const position=normal.clone().multiplyScalar(4.94);
+    const position=normal.clone().multiplyScalar(9.88);
     const material=new THREE.MeshBasicMaterial({map:makePosterTexture(movie,i),side:THREE.DoubleSide,transparent:true});
-    const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1.25,.79),material);
+    const mesh=new THREE.Mesh(new THREE.PlaneGeometry(.42,.2652),material);
     if(movie.poster_url){
       const loader=new THREE.TextureLoader();loader.setCrossOrigin("anonymous");
       loader.load(movie.poster_url,texture=>{
@@ -479,7 +479,7 @@ function addMovieTiles(){
         const imageWidth=texture.image?.naturalWidth||texture.image?.width||1;
         const imageHeight=texture.image?.naturalHeight||texture.image?.height||1;
         const aspect=imageWidth/imageHeight;
-        const maxSide=1.25;
+        const maxSide=.42;
         const tileWidth=aspect>=1?maxSide:maxSide*aspect;
         const tileHeight=aspect>=1?maxSide/aspect:maxSide;
         mesh.geometry.dispose();
