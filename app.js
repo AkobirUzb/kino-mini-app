@@ -818,7 +818,7 @@ document.querySelector("#closeDetail").addEventListener("click",closeMovie);
 document.querySelector("#backButton").addEventListener("click",closeMovie);
 detailBackdrop.addEventListener("click",e=>{if(e.target===detailBackdrop)closeMovie()});
 window.addEventListener("keydown",e=>{if(e.key==="Escape"){closeMenu();closeMovie()}});
-window.addEventListener("resize",()=>{if(!renderer)return;camera.aspect=innerWidth/innerHeight;camera.fov=innerWidth<700?60:42;camera.updateProjectionMatrix();if(innerWidth<700)targetZoom=Math.min(targetZoom,5.8);renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.6))});
+window.addEventListener("resize",()=>{if(!renderer)return;camera.aspect=innerWidth/innerHeight;camera.fov=innerWidth<700?60:42;camera.updateProjectionMatrix();if(innerWidth<700&&viewMode==="galaxy")targetZoom=Math.min(targetZoom,26);renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.6))});
 
 async function start(){
   try{
