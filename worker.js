@@ -335,7 +335,7 @@ export default {
           `SELECT
              id, title, command, category, description,
              release_year, poster_url, banner_shape,
-             polygon_points, crop_settings, sort_order, is_active,
+             polygon_points, crop_settings, globe_position, sort_order, is_active,
              (SELECT p.id FROM movie_planets mp JOIN planets p ON p.id = mp.planet_id
               WHERE mp.movie_id = movies.id AND mp.relation_type = 'primary' AND p.is_active = 1
               ORDER BY p.sort_order, p.id LIMIT 1) AS planet_id,
@@ -353,7 +353,8 @@ export default {
         const movies = results.map(movie => ({
           ...movie,
           polygon_points: JSON.parse(movie.polygon_points || "[]"),
-          crop_settings: JSON.parse(movie.crop_settings || "{}")
+          crop_settings: JSON.parse(movie.crop_settings || "{}"),
+          globe_position: (() => { try { return JSON.parse(movie.globe_position || "{}"); } catch { return {}; } })()
         }));
 
         return json({ movies });
@@ -450,6 +451,41 @@ export default {
           planet_slug: planet.slug,
           planet_name: planet.name
         });
+      }
+
+      // SAVE A MOVIE'S NORMALIZED GLOBE POSITION
+      const positionMatch = url.pathname.match(/^\/movies\/(\d+)\/globe-position$/);
+      if (positionMatch && request.method === "PUT") {
+        const movieId = Number(positionMatch[1]);
+        if (!Number.isSafeInteger(movieId) || movieId < 1) {
+          return json({ error: "Kino ID noto‘g‘ri." }, 400);
+        }
+        const body = await request.json();
+        const point = body && body.position;
+        if (!point || typeof point !== "object" || Array.isArray(point) ||
+            !Number.isFinite(Number(point.x)) ||
+            !Number.isFinite(Number(point.y)) ||
+            !Number.isFinite(Number(point.z))) {
+          return json({ error: "Globus koordinatalari noto‘g‘ri." }, 400);
+        }
+        const vector = { x: Number(point.x), y: Number(point.y), z: Number(point.z) };
+        const length = Math.hypot(vector.x, vector.y, vector.z);
+        if (length < 0.0001 || length > 1000) {
+          return json({ error: "Globus koordinatalari ruxsat etilgan oraliqda emas." }, 400);
+        }
+        const normalized = {
+          x: Number((vector.x / length).toFixed(8)),
+          y: Number((vector.y / length).toFixed(8)),
+          z: Number((vector.z / length).toFixed(8))
+        };
+        const result = await env.DB.prepare(
+          "UPDATE movies SET globe_position = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?"
+        ).bind(JSON.stringify(normalized), movieId).run();
+        if (!result.meta?.changes) {
+          const exists = await env.DB.prepare("SELECT id FROM movies WHERE id = ?").bind(movieId).first();
+          if (!exists) return json({ error: "Kino topilmadi." }, 404);
+        }
+        return json({ ok: true, id: movieId, globe_position: normalized });
       }
 
       // ADD MOVIE
