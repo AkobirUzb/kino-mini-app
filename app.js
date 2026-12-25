@@ -25,6 +25,7 @@ let currentUser = null;
 let favorites = [];
 let activeCategory = "Barchasi";
 let scene, camera, renderer, globe, starField, moonOrbit, cosmicClock, cosmicBackdrop;
+let animationFrameId=0;
 let pointers = new Map(), lastX = 0, lastY = 0, velocityX = 0, velocityY = 0, pinchStart = 0, pinchZoom = 0, pointerMoved = false;
 let cameraYaw = 0, cameraPitch = 0.08, cameraVelocityX = 0, cameraVelocityY = 0;
 let pinchDistance = 0, targetZoom = 24.4, selectedMesh = null;
@@ -553,7 +554,7 @@ function init3D(){
   scene=new THREE.Scene();scene.background=new THREE.Color("#101a35");
   camera=new THREE.PerspectiveCamera(innerWidth<700?60:42,innerWidth/innerHeight,.1,600000);if(innerWidth<700)targetZoom=26.4;camera.position.set(0,0,targetZoom);
   renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:"high-performance",logarithmicDepthBuffer:true});
-  renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;stage.appendChild(renderer.domElement);
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;stage.appendChild(renderer.domElement);
   scene.add(new THREE.AmbientLight(0x9eb8df,1.4));
   const key=new THREE.DirectionalLight(0xd7e8ff,2.1);key.position.set(-5,7,9);scene.add(key);
   const rim=new THREE.PointLight(0x387bd2,26,30);rim.position.set(6,-3,-7);scene.add(rim);
@@ -659,7 +660,8 @@ function pickMovie(e){
   if(hits.length){const mesh=hits[0].object;const worldNormal=mesh.userData.normal.clone().applyQuaternion(globe.quaternion);if(worldNormal.dot(camera.position.clone().normalize())>-.15)openMovie(mesh.userData.movie)}
 }
 function animate(){
-  requestAnimationFrame(animate);
+  if(document.hidden||!renderer){animationFrameId=0;return;}
+  animationFrameId=requestAnimationFrame(animate);
   const currentRadius=Math.max(camera.position.length(),MIN_ZOOM);
   const orbitRadius=Math.exp(Math.log(currentRadius)+(Math.log(targetZoom)-Math.log(currentRadius))*.09);
   const cosPitch=Math.cos(cameraPitch);
@@ -866,6 +868,10 @@ document.querySelector("#backButton").addEventListener("click",closeMovie);
 detailBackdrop.addEventListener("click",e=>{if(e.target===detailBackdrop)closeMovie()});
 window.addEventListener("keydown",e=>{if(e.key==="Escape"){closeMenu();closeMovie()}});
 window.addEventListener("resize",()=>{if(!renderer)return;camera.aspect=innerWidth/innerHeight;camera.fov=innerWidth<700?60:42;camera.updateProjectionMatrix();targetZoom=Math.max(targetZoom,MIN_ZOOM);renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.6))});
+document.addEventListener("visibilitychange",()=>{
+  if(document.hidden){if(animationFrameId)cancelAnimationFrame(animationFrameId);animationFrameId=0;return;}
+  if(!animationFrameId&&renderer)animate();
+});
 
 async function start(){
   try{
