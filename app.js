@@ -517,7 +517,7 @@ function createPlanetMap(){
 }
 function enterPlanet(planet){
   if(viewMode!=="galaxy")return;
-  activePlanet=planet;viewMode="flight";
+  activePlanet=planet;viewMode="flight";targetZoom=11.5;
   returnCamera={position:camera.position.clone(),focus:cameraFocus.clone(),zoom:targetZoom,yaw:cameraYaw,pitch:cameraPitch};
   const destination=planetMeshes.find(m=>m.userData.planet.slug===planet.slug);
   if(!destination)return;
@@ -539,7 +539,7 @@ function enterPlanet(planet){
 function exitPlanet(){
   if(viewMode==="galaxy"||!returnCamera)return;
   viewMode="return";flightTarget={position:returnCamera.position.clone(),focus:returnCamera.focus.clone()};
-  activePlanet=null;addMovieTiles();
+  activePlanet=null;targetZoom=26;globe.position.set(0,0,0);addMovieTiles();
   planetMeshes.forEach(m=>m.visible=true);
   planetBackButton.style.display="none";
   document.querySelector("#emptyPlanetNotice")?.remove();
@@ -606,7 +606,7 @@ function animate(){
       flightTarget=null;
     }
   }else{
-    const orbitRadius=THREE.MathUtils.lerp(camera.position.distanceTo(cameraFocus),viewMode==="planet"?11.5:26,.09);
+    const orbitRadius=THREE.MathUtils.lerp(camera.position.distanceTo(cameraFocus),targetZoom,.09);
     const cosPitch=Math.cos(cameraPitch);
     camera.position.set(
       cameraFocus.x+orbitRadius*Math.sin(cameraYaw)*cosPitch,
