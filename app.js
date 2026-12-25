@@ -692,7 +692,16 @@ function onPointerMove(e){
   const dx=e.clientX-previous.x,dy=e.clientY-previous.y;
   if(Math.abs(dx)+Math.abs(dy)>6)pointerMoved=true;
   if(!document.body.classList.contains("menu-open")&&!detailBackdrop.classList.contains("open")){
-    const dragSensitivity=.0005; // Drag sezgirligi 0.5.
+    const zoomRadius=Math.max(camera.position.length(),MIN_ZOOM);
+    let sensitivity;
+    if(zoomRadius<=24.4){
+      const t=THREE.MathUtils.clamp((Math.log(zoomRadius)-Math.log(MIN_ZOOM))/(Math.log(24.4)-Math.log(MIN_ZOOM)),0,1);
+      sensitivity=.5+(20-.5)*t;
+    }else{
+      const t=THREE.MathUtils.clamp((Math.log(zoomRadius)-Math.log(24.4))/(Math.log(MAX_ZOOM)-Math.log(24.4)),0,1);
+      sensitivity=20+20*t;
+    }
+    const dragSensitivity=.00026*sensitivity; // 20 = avvalgi standart sezgirlik.
     cameraYaw-=dx*dragSensitivity;
     cameraPitch=THREE.MathUtils.clamp(cameraPitch+dy*dragSensitivity,-1.45,1.45);
   }
