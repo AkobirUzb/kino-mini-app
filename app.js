@@ -411,8 +411,8 @@ function addOuterUniverse(){
     outer.rotation.x=Math.PI*.37;hole.add(outer);universe.add(hole);
     return {group:hole,disk,inner,outer};
   }
-  const blackHole=makeSingularity(-72000,0xffa45f,0x7c9dff,false);
-  const whiteHole=makeSingularity(72000,0xe9f4ff,0x9edcff,true);
+  const blackHole=makeSingularity(-50000,0xffa45f,0x7c9dff,false);
+  const whiteHole=makeSingularity(50000,0xe9f4ff,0x9edcff,true);
   scene.add(universe);return {universe,blackHole,whiteHole};
 }
 
