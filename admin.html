@@ -86,6 +86,16 @@ async function loadMovies(){
     if(!r.ok)throw new Error(d.error||'API xatosi');
     items=(d.movies||[]).map(m=>({...fresh(),...m,polygon_points:Array.isArray(m.polygon_points)?m.polygon_points:JSON.parse(m.polygon_points||'[]'),crop_settings:typeof m.crop_settings==='object'?m.crop_settings:JSON.parse(m.crop_settings||'{}')}));
     try{const pr=await fetch(API+'/planets'),pd=await pr.json();if(pr.ok)planets=Array.isArray(pd.planets)?pd.planets:[]}catch(e){planets=[]}
+    // Older deployed /movies responses omit planet fields; recover them from /planets.movie_ids.
+    const territoryByMovie=new Map();
+    planets.forEach(planet=>{
+      (Array.isArray(planet.movie_ids)?planet.movie_ids:[]).forEach(id=>territoryByMovie.set(String(id),planet));
+    });
+    items=items.map(movie=>{
+      if(movie.planet_id&&movie.planet_slug&&movie.planet_name)return movie;
+      const planet=territoryByMovie.get(String(movie.id));
+      return planet?{...movie,planet_id:planet.id,planet_slug:planet.slug,planet_name:planet.name}:movie;
+    });
     renderPlanetOptions();renderList();
     if(selected>=items.length){selected=-1;fields(fresh())}else if(selected>=0){fields(items[selected])}
     $('connectionNotice').innerHTML='<b>Ulanish:</b> D1 bazadan '+items.length+' ta kino va '+planets.length+' ta davlat yuklandi. '+(token?'Admin sessiyasi mavjud.':'Saqlash uchun admin login kerak.');
