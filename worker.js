@@ -300,10 +300,10 @@ export default {
              p.sort_order, p.is_active,
              (SELECT COUNT(*) FROM movie_planets mp
               JOIN movies m ON m.id = mp.movie_id
-              WHERE mp.planet_id = p.id AND m.is_active = 1) AS movie_count,
+              WHERE mp.planet_id = p.id AND mp.relation_type = 'primary' AND m.is_active = 1) AS movie_count,
              (SELECT group_concat(mp.movie_id, ',') FROM movie_planets mp
               JOIN movies m ON m.id = mp.movie_id
-              WHERE mp.planet_id = p.id AND m.is_active = 1) AS movie_ids
+              WHERE mp.planet_id = p.id AND mp.relation_type = 'primary' AND m.is_active = 1) AS movie_ids
            FROM planets p
            WHERE p.is_active = 1
            ORDER BY p.sort_order, p.id`
@@ -394,46 +394,44 @@ export default {
       }
 
       // PIN / UNPIN A MOVIE TO A TERRITORY
-      const planetMatch = url.pathname.match(/^\/movies\/(\d+)\/planet$/);
+      const planetMatch = url.pathname.match(/^\\/movies\\/(\\d+)\\/planet$/);
 
       if (planetMatch && request.method === "PUT") {
         const movieId = Number(planetMatch[1]);
+        if (!Number.isSafeInteger(movieId) || movieId < 1) {
+          return json({ error: "Kino ID noto‘g‘ri." }, 400);
+        }
+
         const body = await request.json();
+        if (!body || typeof body !== "object" || Array.isArray(body) ||
+            !Object.prototype.hasOwnProperty.call(body, "planet_id")) {
+          return json({ error: "Davlat ID yuborilishi shart." }, 400);
+        }
 
         const movieExists = await env.DB.prepare(
           "SELECT id FROM movies WHERE id = ?"
-        )
-          .bind(movieId)
-          .first();
+        ).bind(movieId).first();
 
-        if (!movieExists) {
-          return json({ error: "Kino topilmadi." }, 404);
-        }
+        if (!movieExists) return json({ error: "Kino topilmadi." }, 404);
 
         if (body.planet_id === null) {
           await env.DB.prepare(
             "DELETE FROM movie_planets WHERE movie_id = ? AND relation_type = 'primary'"
-          )
-            .bind(movieId)
-            .run();
+          ).bind(movieId).run();
 
           return json({ ok: true, pinned: false, movie_id: movieId });
         }
 
         const planetId = Number(body.planet_id);
-        if (!Number.isSafeInteger(planetId) || planetId <= 0) {
+        if (!Number.isSafeInteger(planetId) || planetId < 1) {
           return json({ error: "Davlat ID noto‘g‘ri." }, 400);
         }
 
         const planet = await env.DB.prepare(
           "SELECT id, slug, name FROM planets WHERE id = ? AND is_active = 1"
-        )
-          .bind(planetId)
-          .first();
+        ).bind(planetId).first();
 
-        if (!planet) {
-          return json({ error: "Tanlangan davlat topilmadi." }, 404);
-        }
+        if (!planet) return json({ error: "Tanlangan davlat topilmadi." }, 404);
 
         await env.DB.batch([
           env.DB.prepare(
