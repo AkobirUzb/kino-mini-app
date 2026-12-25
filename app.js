@@ -553,7 +553,8 @@ function pickPlanet(e){
   const hits=planetRaycaster.intersectObjects(planetMeshes.flatMap(g=>g.children),true);
   if(hits.length){let node=hits[0].object;while(node&&!node.userData.planet)node=node.parent;if(node?.userData.planet)enterPlanet(node.userData.planet)}
 }
-\nfunction onPointerDown(e){
+
+function onPointerDown(e){
   renderer.domElement.setPointerCapture(e.pointerId);
   pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(pointers.size===1){lastX=e.clientX;lastY=e.clientY;velocityX=velocityY=0;pointerMoved=false}
