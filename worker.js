@@ -461,12 +461,17 @@ export default {
       if (countryMapMatch && request.method === "PUT") {
         const countryId = Number(countryMapMatch[1]);
         const body = await request.json();
-        const x = Number(body?.x), y = Number(body?.y);
-        if (!Number.isSafeInteger(countryId) || countryId < 1 || !Number.isFinite(x) || !Number.isFinite(y) || x < 0 || x > 2048 || y < 0 || y > 1024) {
-          return json({ error: "Xarita koordinatalari noto‘g‘ri (x: 0–2048, y: 0–1024)." }, 400);
-        }
+        if (!Number.isSafeInteger(countryId) || countryId < 1) return json({ error: "Davlat ID noto‘g‘ri." }, 400);
         const country = await env.DB.prepare("SELECT id FROM planets WHERE id=? AND is_active=1 AND planet_type!='genre'").bind(countryId).first();
         if (!country) return json({ error: "Davlat topilmadi." }, 404);
+        if (body?.reset === true) {
+          await env.DB.prepare("UPDATE planets SET map_x=NULL, map_y=NULL, updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(countryId).run();
+          return json({ ok: true, country_id: countryId, map_x: null, map_y: null });
+        }
+        const x = Number(body?.x), y = Number(body?.y);
+        if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || x > 2048 || y < 0 || y > 1024) {
+          return json({ error: "Xarita koordinatalari noto‘g‘ri (x: 0–2048, y: 0–1024)." }, 400);
+        }
         await env.DB.prepare("UPDATE planets SET map_x=?, map_y=?, updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(x, y, countryId).run();
         return json({ ok: true, country_id: countryId, map_x: x, map_y: y });
       }
