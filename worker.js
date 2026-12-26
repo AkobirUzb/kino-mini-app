@@ -366,7 +366,7 @@ export default {
       if (request.method === "GET" && url.pathname === "/continents") {
         const { results } = await env.DB.prepare(
           `SELECT
-             c.id, c.slug, c.name, c.description, c.sort_order, c.is_active,
+             c.id, c.slug, c.name, c.description, c.sort_order, c.is_active, c.map_polygon,
              (SELECT COUNT(*) FROM planets p
               WHERE p.continent_id = c.id AND p.is_active = 1) AS country_count
            FROM continents c
