@@ -42,6 +42,11 @@
 </div>
 <div class="row"><button id="saveCountryMapBtn" type="button">Davlat koordinatasini saqlash</button><button id="resetCountryMapBtn" type="button">Avto joylashuv</button></div>
 <div class="muted" id="countryMapStatus" style="font-size:12px;margin:8px 0 12px">Koordinata berilmagan davlatlar avtomatik joylashadi.</div>
+<div class="section-title">Qit'a chegarasini tahrirlash</div>
+<div class="field"><label>QIT'A</label><select id="continentShapeSelect"><option value="">Qit'ani tanlang</option></select></div>
+<div class="row"><label style="display:flex;align-items:center;gap:8px"><input id="continentShapeMode" type="checkbox"> Chegara nuqtalarini sudrash rejimi</label></div>
+<div class="row"><button id="saveContinentShapeBtn" type="button">Qit'a shaklini saqlash</button><button id="resetContinentShapeBtn" type="button">Standart shakl</button></div>
+<div class="muted" id="continentShapeStatus" style="font-size:12px;margin:4px 0 12px">Rejimni yoqing, qit'a chegarasidagi nuqtani sudrang va saqlang. Davlat koordinatalari o'zgarmaydi.</div>
 <div class="country-map-editor">
   <canvas id="countryMapCanvas" width="2048" height="1024" aria-label="Battleworld davlat xaritasi"></canvas>
   <div class="country-map-legend"><span><i></i> Tanlangan davlat</span><span>Davlatni tanlang, xaritadagi nuqtasini sudrang, so‘ng saqlang.</span></div>
@@ -151,12 +156,12 @@ function selectedCountryIds(){
 }
 const COUNTRY_MAP_LAYOUT=[[256,245,190,122],[768,245,190,122],[1280,245,190,122],[1792,245,190,122],[256,760,190,122],[768,760,190,122],[1280,760,190,122],[1792,760,190,122]];
 const COUNTRY_MAP_PALETTE=["#355d83","#6a4c85","#3f766d","#8a6541","#476b91","#80515b","#597b49","#6c6b83"];
-let countryMapDraft=null,countryMapDrag=false,countryMapRegions=[];
+let countryMapDraft=null,countryMapDrag=false,countryMapRegions=[],continentShapeDraft=null,continentShapeDragIndex=-1;
 function countryMapHash(value){let h=2166136261;for(const ch of String(value||"")){h^=ch.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0}
 function countryMapPolygon(cx,cy,rx,ry,seed){const points=[],count=72,phase=(seed%997)/997*Math.PI*2;for(let i=0;i<count;i++){const angle=i/count*Math.PI*2,wave=1+.105*Math.sin(angle*3+phase)+.065*Math.cos(angle*5-phase*.7)+.035*Math.sin(angle*9+phase*1.4);points.push([cx+Math.cos(angle)*rx*wave,cy+Math.sin(angle)*ry*wave])}return points}
 function countryMapInside(x,y,points){let inside=false;for(let i=0,j=points.length-1;i<points.length;j=i++){const [xi,yi]=points[i],[xj,yj]=points[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)inside=!inside}return inside}
 function countryMapBuildRegions(){
-  countryMapRegions=continents.slice(0,8).map((continent,index)=>{const layout=COUNTRY_MAP_LAYOUT[index]||COUNTRY_MAP_LAYOUT[7],[cx,cy,rx,ry]=layout;return {...continent,layout,points:countryMapPolygon(cx,cy,rx,ry,countryMapHash(continent.slug||continent.name||index))}});
+  countryMapRegions=continents.slice(0,8).map((continent,index)=>{const layout=COUNTRY_MAP_LAYOUT[index]||COUNTRY_MAP_LAYOUT[7],[cx,cy,rx,ry]=layout;let saved=continent.map_polygon;if(typeof saved==='string'){try{saved=JSON.parse(saved)}catch{saved=null}}const valid=Array.isArray(saved)&&saved.length>=3&&saved.length<=200&&saved.every(p=>Array.isArray(p)&&p.length===2&&Number.isFinite(Number(p[0]))&&Number.isFinite(Number(p[1]))&&Number(p[0])>=0&&Number(p[0])<=2048&&Number(p[1])>=0&&Number(p[1])<=1024);return {...continent,layout,points:valid?saved.map(p=>[Number(p[0]),Number(p[1])]):countryMapPolygon(cx,cy,rx,ry,countryMapHash(continent.slug||continent.name||index))}});
 }
 function countryMapCountrySites(continent){
   const countries=planets.filter(country=>Number(country.continent_id)===Number(continent.id)&&country.planet_type!=="genre").sort((a,b)=>(Number(a.sort_order)||0)-(Number(b.sort_order)||0)||Number(a.id)-Number(b.id));
@@ -187,6 +192,9 @@ function drawCountryMap(){
       ctx.strokeStyle=active?"#fff4bd":"#20354d";ctx.lineWidth=active?6:4;ctx.stroke();
       ctx.fillStyle=active?"#fff4bd":"#dce8f7";ctx.font=active?"bold 24px system-ui":"18px system-ui";ctx.textAlign="center";ctx.fillText(country.name,point.x,point.y+34);
     });
+    if($('continentShapeMode')?.checked&&Number($('continentShapeSelect').value)===Number(continent.id)){
+      points.forEach((point,pointIndex)=>{ctx.beginPath();ctx.arc(point[0],point[1],pointIndex===continentShapeDragIndex?15:8,0,Math.PI*2);ctx.fillStyle=pointIndex===continentShapeDragIndex?"#ff6b6b":"#f8d36b";ctx.fill();ctx.strokeStyle="#fff4bd";ctx.lineWidth=3;ctx.stroke()});
+    }
   });
   const selected=planets.find(p=>Number(p.id)===Number($('mapCountrySelect').value));
   if(selected&&!selected.continent_id){ctx.fillStyle="#ffd58a";ctx.font="bold 26px system-ui";ctx.textAlign="center";ctx.fillText("Bu davlat hali qit'aga biriktirilmagan",1024,980)}
@@ -196,6 +204,15 @@ function countryMapCanvasPoint(event){
   return {x:(event.clientX-rect.left)/rect.width*2048,y:(event.clientY-rect.top)/rect.height*1024};
 }
 function countryMapStartDrag(event){
+  if($('continentShapeMode')?.checked){
+    const region=countryMapRegions.find(item=>Number(item.id)===Number($('continentShapeSelect').value));
+    if(!region){$('continentShapeStatus').textContent="Avval qit'ani tanlang.";return}
+    const point=countryMapCanvasPoint(event);let nearest=-1,distance=Infinity;
+    region.points.forEach((p,index)=>{const d=Math.hypot(point.x-p[0],point.y-p[1]);if(d<distance){distance=d;nearest=index}});
+    if(nearest<0||distance>30){$('continentShapeStatus').textContent="Chegara nuqtasini yaqinidan ushlab sudrang.";return}
+    continentShapeDraft={id:region.id,points:region.points.map(p=>[...p])};continentShapeDragIndex=nearest;
+    $('countryMapCanvas').classList.add("dragging");$('countryMapCanvas').setPointerCapture(event.pointerId);$('continentShapeStatus').textContent="Nuqta ko'chirildi. Saqlash tugmasini bosing.";drawCountryMap();return;
+  }
   const country=planets.find(p=>Number(p.id)===Number($('mapCountrySelect').value));
   if(!country||!country.continent_id){$('countryMapStatus').textContent="Avval davlatga qit'a biriktiring; shundan keyin xaritada sudrash mumkin.";return}
   const continent=countryMapRegions.find(c=>Number(c.id)===Number(country.continent_id));
@@ -210,12 +227,40 @@ function countryMapStartDrag(event){
   $('countryMapStatus').textContent="Yangi joy tanlandi. Saqlash tugmasini bosing.";drawCountryMap();
 }
 function countryMapMoveDrag(event){
+  if(continentShapeDraft&&continentShapeDragIndex>=0){
+    const point=countryMapCanvasPoint(event);if(point.x<0||point.x>2048||point.y<0||point.y>1024)return;
+    continentShapeDraft.points[continentShapeDragIndex]=[point.x,point.y];
+    const region=countryMapRegions.find(item=>Number(item.id)===Number(continentShapeDraft.id));if(region)region.points=continentShapeDraft.points;
+    drawCountryMap();return;
+  }
   if(!countryMapDrag||!countryMapDraft)return;
   const country=planets.find(p=>Number(p.id)===Number(countryMapDraft.id)),continent=countryMapRegions.find(c=>Number(c.id)===Number(country?.continent_id)),point=countryMapCanvasPoint(event);
   if(!continent||!countryMapInside(point.x,point.y,continent.points))return;
   countryMapDraft.x=point.x;countryMapDraft.y=point.y;$('mapX').value=point.x.toFixed(1);$('mapY').value=point.y.toFixed(1);drawCountryMap();
 }
-function countryMapEndDrag(){if(!countryMapDrag)return;countryMapDrag=false;$('countryMapCanvas').classList.remove("dragging");$('countryMapStatus').textContent="Nuqta ko‘chirildi. O‘zgarishni saqlash uchun tugmani bosing."}
+function countryMapEndDrag(){
+  if(continentShapeDraft&&continentShapeDragIndex>=0){continentShapeDragIndex=-1;$('countryMapCanvas').classList.remove("dragging");$('continentShapeStatus').textContent="Chegara o'zgartirildi. Saqlash tugmasini bosing.";return}
+  if(!countryMapDrag)return;countryMapDrag=false;$('countryMapCanvas').classList.remove("dragging");$('countryMapStatus').textContent="Nuqta ko‘chirildi. O‘zgarishni saqlash uchun tugmani bosing."
+}
+async function saveContinentShape(reset=false){
+  const id=Number($('continentShapeSelect').value);if(!id){$('continentShapeStatus').textContent="Avval qit'ani tanlang.";return}
+  if(!token){$('continentShapeStatus').textContent="Avval Admin login qiling.";return}
+  const region=countryMapRegions.find(item=>Number(item.id)===id);if(!region)return;
+  const body=reset?{reset:true}:{points:region.points};
+  try{
+    const response=await fetch(API+'/continents/'+id+'/map-polygon',{method:'PUT',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify(body)});
+    const data=await response.json();if(!response.ok)throw new Error(data.error||"Qit'a shakli saqlanmadi");
+    const continent=continents.find(item=>Number(item.id)===id);if(continent)continent.map_polygon=data.map_polygon||null;
+    if(reset){region.points=countryMapPolygon(...region.layout,countryMapHash(region.slug||region.name||0));continentShapeDraft=null}
+    else{region.points=data.map_polygon;continentShapeDraft=null}
+    drawCountryMap();$('continentShapeStatus').textContent=reset?"Standart qit'a shakli tiklandi.":"Qit'a chegarasi saqlandi.";
+  }catch(error){$('continentShapeStatus').textContent=error.message}
+}
+function renderContinentShapeOptions(){
+  const select=$('continentShapeSelect'),previous=select.value;select.innerHTML='<option value="">Qit\'ani tanlang</option>';
+  continents.slice(0,8).forEach(c=>{const option=document.createElement('option');option.value=String(c.id);option.textContent=c.name;select.appendChild(option)});
+  select.value=previous;
+}
 function renderMapCountryOptions(){
   const select=$('mapCountrySelect'),previous=select.value;
   select.innerHTML='<option value="">Davlatni tanlang</option>';
@@ -325,6 +370,10 @@ $('countryMapCanvas').addEventListener('pointerdown',countryMapStartDrag);
 $('countryMapCanvas').addEventListener('pointermove',countryMapMoveDrag);
 $('countryMapCanvas').addEventListener('pointerup',countryMapEndDrag);
 $('countryMapCanvas').addEventListener('pointercancel',countryMapEndDrag);
+$('continentShapeSelect').addEventListener('change',()=>{continentShapeDraft=null;drawCountryMap()});
+$('continentShapeMode').addEventListener('change',()=>{continentShapeDraft=null;drawCountryMap();$('continentShapeStatus').textContent=$('continentShapeMode').checked?"Chegara nuqtasini sudrang.":"Davlat nuqtalarini tahrirlash rejimi."});
+$('saveContinentShapeBtn').onclick=()=>saveContinentShape(false);
+$('resetContinentShapeBtn').onclick=()=>{if(confirm("Qit'a chegarasini standart shaklga qaytarasizmi?"))saveContinentShape(true)};
 $('saveCountryMapBtn').onclick=()=>saveCountryMapPosition(false);
 $('resetCountryMapBtn').onclick=()=>saveCountryMapPosition(true);
 $('saveBtn').onclick=save;$('clearBtn').onclick=()=>{selected=-1;fields(fresh());$('formTitle').textContent='Yangi kino';renderList();setStatus('Forma tozalandi.')};
@@ -353,7 +402,7 @@ async function loadMovies(){
     });
     items.sort((a,b)=>String(a.title||'').localeCompare(String(b.title||''),'uz',{sensitivity:'base',numeric:true}));
     selected=selectedMovieId==null?-1:items.findIndex(movie=>String(movie.id)===String(selectedMovieId));
-    renderCountryOptions(selected>=0?(items[selected].country_ids||[]):[]);renderContinentOptions();renderMapCountryOptions();renderList();if(selected>=0)updateGlobePointFromMovie();
+    renderCountryOptions(selected>=0?(items[selected].country_ids||[]):[]);renderContinentOptions();renderContinentShapeOptions();renderMapCountryOptions();renderList();if(selected>=0)updateGlobePointFromMovie();
     if(selected<0&&selectedMovieId!=null){fields(fresh())}else if(selected>=0){fields(items[selected])}
     $('connectionNotice').innerHTML='<b>Ulanish:</b> D1 bazadan '+items.length+' ta kino va '+planets.length+' ta davlat yuklandi. '+(token?'Admin sessiyasi mavjud.':'Saqlash uchun admin login kerak.');
   }catch(e){$('connectionNotice').textContent='API bilan bog‘lanishda xato: '+e.message}
