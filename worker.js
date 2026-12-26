@@ -311,7 +311,7 @@ export default {
              p.id, p.slug, p.name, p.planet_type, p.description,
              p.accent_color, p.visual_theme,
              p.position_x, p.position_y, p.position_z,
-             p.continent_id, c.slug AS continent_slug, c.name AS continent_name,
+             p.continent_id, p.map_x, p.map_y, c.slug AS continent_slug, c.name AS continent_name,
              p.sort_order, p.is_active,
              (SELECT COUNT(*) FROM movie_planets mp
               JOIN movies m ON m.id = mp.movie_id
@@ -454,6 +454,21 @@ export default {
           "SELECT p.id,p.slug,p.name,p.planet_type,p.continent_id,c.slug AS continent_slug,c.name AS continent_name,p.description,p.sort_order,p.is_active FROM planets p LEFT JOIN continents c ON c.id=p.continent_id WHERE p.id=?"
         ).bind(result.meta.last_row_id).first();
         return json({ ok: true, country }, 201);
+      }
+
+      // SAVE A COUNTRY'S PERSISTENT MAP ANCHOR
+      const countryMapMatch = url.pathname.match(/^\\/countries\\/(\\d+)\\/map-position$/);
+      if (countryMapMatch && request.method === "PUT") {
+        const countryId = Number(countryMapMatch[1]);
+        const body = await request.json();
+        const x = Number(body?.x), y = Number(body?.y);
+        if (!Number.isSafeInteger(countryId) || countryId < 1 || !Number.isFinite(x) || !Number.isFinite(y) || x < 0 || x > 2048 || y < 0 || y > 1024) {
+          return json({ error: "Xarita koordinatalari noto‘g‘ri (x: 0–2048, y: 0–1024)." }, 400);
+        }
+        const country = await env.DB.prepare("SELECT id FROM planets WHERE id=? AND is_active=1 AND planet_type!='genre'").bind(countryId).first();
+        if (!country) return json({ error: "Davlat topilmadi." }, 404);
+        await env.DB.prepare("UPDATE planets SET map_x=?, map_y=?, updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(x, y, countryId).run();
+        return json({ ok: true, country_id: countryId, map_x: x, map_y: y });
       }
 
       // ASSIGN A MOVIE TO MULTIPLE BATTLEWORLD COUNTRIES
