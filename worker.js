@@ -290,6 +290,20 @@ export default {
         return json({ error: "Endpoint topilmadi." }, 404);
       }
 
+      // PUBLIC CONTINENTS
+      if (request.method === "GET" && url.pathname === "/continents") {
+        const { results } = await env.DB.prepare(
+          `SELECT
+             c.id, c.slug, c.name, c.description, c.sort_order, c.is_active,
+             (SELECT COUNT(*) FROM planets p
+              WHERE p.continent_id = c.id AND p.is_active = 1) AS country_count
+           FROM continents c
+           WHERE c.is_active = 1
+           ORDER BY c.sort_order, c.id`
+        ).all();
+        return json({ continents: results });
+      }
+
       // PUBLIC PLANETS AND CROSS-PLANET LINKS
       if (request.method === "GET" && url.pathname === "/planets") {
         const { results: planetRows } = await env.DB.prepare(
@@ -297,6 +311,7 @@ export default {
              p.id, p.slug, p.name, p.planet_type, p.description,
              p.accent_color, p.visual_theme,
              p.position_x, p.position_y, p.position_z,
+             p.continent_id, c.slug AS continent_slug, c.name AS continent_name,
              p.sort_order, p.is_active,
              (SELECT COUNT(*) FROM movie_planets mp
               JOIN movies m ON m.id = mp.movie_id
@@ -305,6 +320,7 @@ export default {
               JOIN movies m ON m.id = mp.movie_id
               WHERE mp.planet_id = p.id AND mp.relation_type = 'primary' AND m.is_active = 1) AS movie_ids
            FROM planets p
+           LEFT JOIN continents c ON c.id = p.continent_id AND c.is_active = 1
            WHERE p.is_active = 1
            ORDER BY p.sort_order, p.id`
         ).all();
