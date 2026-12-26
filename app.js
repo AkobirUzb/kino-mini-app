@@ -123,7 +123,7 @@ function buildBattleworldRegions(){
   const palette=BATTLEWORLD_PALETTE;
   BATTLEWORLD_CONTINENT_REGIONS=battleworldContinents.slice(0,8).map((continent,index)=>{
     const layout=BATTLEWORLD_CONTINENT_LAYOUT[index]||BATTLEWORLD_CONTINENT_LAYOUT[7],[cx,cy,rx,ry]=layout,tint=palette[index%palette.length];
-    return {...continent,layout,center:[cx,cy],color:tint.fill,edge:tint.edge,points:organicPolygon(cx,cy,rx,ry,stableHash(continent.slug||continent.name||index))};
+    let savedPolygon=continent.map_polygon;if(typeof savedPolygon==="string"){try{savedPolygon=JSON.parse(savedPolygon)}catch{savedPolygon=null}}const validPolygon=Array.isArray(savedPolygon)&&savedPolygon.length>=3&&savedPolygon.length<=200&&savedPolygon.every(point=>Array.isArray(point)&&point.length===2&&Number.isFinite(Number(point[0]))&&Number.isFinite(Number(point[1]))&&Number(point[0])>=0&&Number(point[0])<=2048&&Number(point[1])>=0&&Number(point[1])<=1024);return {...continent,layout,center:[cx,cy],color:tint.fill,edge:tint.edge,points:validPolygon?savedPolygon.map(point=>[Number(point[0]),Number(point[1])]):organicPolygon(cx,cy,rx,ry,stableHash(continent.slug||continent.name||index))};
   });
   BATTLEWORLD_REGIONS=[];
   BATTLEWORLD_CONTINENT_REGIONS.forEach((continent,index)=>{

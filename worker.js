@@ -328,11 +328,45 @@ export default {
         return json({ error: "Endpoint topilmadi." }, 404);
       }
 
+      // SAVE AN ADMIN-EDITED CONTINENT COASTLINE
+      const continentPolygonMatch = url.pathname.match(/^\/continents\/(\d+)\/map-polygon$/);
+      if (continentPolygonMatch && request.method === "PUT") {
+        if (!(await requireAdmin(request, env))) return json({ error: "Admin ruxsati kerak." }, 401);
+        const continentId = Number(continentPolygonMatch[1]);
+        if (!Number.isSafeInteger(continentId) || continentId < 1) return json({ error: "Qit'a ID noto'g'ri." }, 400);
+        const continent = await env.DB.prepare("SELECT id FROM continents WHERE id=? AND is_active=1").bind(continentId).first();
+        if (!continent) return json({ error: "Qit'a topilmadi." }, 404);
+        const body = await request.json();
+        if (body?.reset === true) {
+          await env.DB.prepare("UPDATE continents SET map_polygon=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(continentId).run();
+          return json({ ok: true, continent_id: continentId, map_polygon: null });
+        }
+        const points = body?.points;
+        if (!Array.isArray(points) || points.length < 3 || points.length > 200 ||
+            points.some(p => !Array.isArray(p) || p.length !== 2 || !Number.isFinite(Number(p[0])) || !Number.isFinite(Number(p[1])) || Number(p[0]) < 0 || Number(p[0]) > 2048 || Number(p[1]) < 0 || Number(p[1]) > 1024)) {
+          return json({ error: "Chegara 3–200 ta to'g'ri koordinatadan iborat bo'lishi kerak." }, 400);
+        }
+        const normalized = points.map(p => [Number(p[0]), Number(p[1])]);
+        const area = Math.abs(normalized.reduce((sum,p,i)=>{const q=normalized[(i+1)%normalized.length];return sum+p[0]*q[1]-q[0]*p[1]},0))/2;
+        if (area < 500) return json({ error: "Qit'a shakli juda kichik yoki buzilgan." }, 400);
+        const orient=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+        const onSegment=(a,b,p)=>Math.min(a[0],b[0])-1e-8<=p[0]&&p[0]<=Math.max(a[0],b[0])+1e-8&&Math.min(a[1],b[1])-1e-8<=p[1]&&p[1]<=Math.max(a[1],b[1])+1e-8;
+        const intersects=(a,b,c,d)=>{const o1=orient(a,b,c),o2=orient(a,b,d),o3=orient(c,d,a),o4=orient(c,d,b);if(o1*o2<0&&o3*o4<0)return true;return (Math.abs(o1)<1e-8&&onSegment(a,b,c))||(Math.abs(o2)<1e-8&&onSegment(a,b,d))||(Math.abs(o3)<1e-8&&onSegment(c,d,a))||(Math.abs(o4)<1e-8&&onSegment(c,d,b))};
+        for(let i=0;i<normalized.length;i++)for(let j=i+1;j<normalized.length;j++){
+          if(j===(i+1)%normalized.length||i===(j+1)%normalized.length)continue;
+          if(intersects(normalized[i],normalized[(i+1)%normalized.length],normalized[j],normalized[(j+1)%normalized.length]))return json({error:"Chegara chiziqlari kesishib qolmasligi kerak."},400);
+        }
+        const {results:anchoredCountries}=await env.DB.prepare("SELECT map_x,map_y FROM planets WHERE continent_id=? AND is_active=1 AND map_x IS NOT NULL AND map_y IS NOT NULL").bind(continentId).all();
+        if(anchoredCountries.some(country=>!battleworldPointInside(Number(country.map_x),Number(country.map_y),normalized)))return json({error:"Yangi chegara saqlangan davlat nuqtasini tashqarida qoldiradi. Avval davlat nuqtasini ichkariga ko'chiring."},409);
+        await env.DB.prepare("UPDATE continents SET map_polygon=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(JSON.stringify(normalized),continentId).run();
+        return json({ ok: true, continent_id: continentId, map_polygon: normalized });
+      }
+
       // PUBLIC CONTINENTS
       if (request.method === "GET" && url.pathname === "/continents") {
         const { results } = await env.DB.prepare(
           `SELECT
-             c.id, c.slug, c.name, c.description, c.sort_order, c.is_active,
+             c.id, c.slug, c.name, c.description, c.sort_order, c.is_active, c.map_polygon,
              (SELECT COUNT(*) FROM planets p
               WHERE p.continent_id = c.id AND p.is_active = 1) AS country_count
            FROM continents c
@@ -558,11 +592,13 @@ export default {
           return json({ error: "Xarita koordinatalari noto‘g‘ri (x: 0–2048, y: 0–1024)." }, 400);
         }
         const { results: activeContinents } = await env.DB.prepare(
-          "SELECT id,slug,name FROM continents WHERE is_active=1 ORDER BY sort_order,id LIMIT 8"
+          "SELECT id,slug,name,map_polygon FROM continents WHERE is_active=1 ORDER BY sort_order,id LIMIT 8"
         ).all();
         const continentIndex = activeContinents.findIndex(item => Number(item.id) === Number(country.continent_id));
         if (continentIndex < 0) return json({ error: "Davlat avval faol qit'aga biriktirilishi kerak." }, 400);
-        const continentPolygon = battleworldContinentPolygon(activeContinents[continentIndex], continentIndex);
+        const selectedContinent = activeContinents[continentIndex];
+        let continentPolygon = battleworldContinentPolygon(selectedContinent, continentIndex);
+        if (selectedContinent.map_polygon) { try { const saved=JSON.parse(selectedContinent.map_polygon); if(Array.isArray(saved)&&saved.length>=3&&saved.length<=200&&saved.every(p=>Array.isArray(p)&&p.length===2&&Number.isFinite(Number(p[0]))&&Number.isFinite(Number(p[1]))&&Number(p[0])>=0&&Number(p[0])<=2048&&Number(p[1])>=0&&Number(p[1])<=1024)) continentPolygon=saved; } catch {} }
         if (!battleworldPointInside(x, y, continentPolygon)) {
           return json({ error: "Koordinata tanlangan qit'a hududidan tashqarida." }, 400);
         }
