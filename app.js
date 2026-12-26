@@ -100,6 +100,7 @@ function makeCountrySite(continent,index,country){
   const [cx,cy,rx,ry]=continent.layout,angle=index*2.399963229728653+(stableHash(country.slug)%1000)/1000*.22;
   const radius=.29+((stableHash(country.slug)>>8)%18)/100;
   let point={x:cx+Math.cos(angle)*rx*radius,y:cy+Math.sin(angle)*ry*radius};
+  if(country.map_x!==null&&country.map_x!==undefined&&country.map_y!==null&&country.map_y!==undefined&&Number.isFinite(Number(country.map_x))&&Number.isFinite(Number(country.map_y)))point={x:Number(country.map_x),y:Number(country.map_y)};
   if(!isPointInBattleworldRegion(point.x,point.y,{points:continent.points}))point={x:cx,y:cy};
   return point;
 }
