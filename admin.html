@@ -171,7 +171,9 @@ async function saveCountryMapPosition(reset=false){
       const data=await response.json();if(!response.ok)throw new Error(data.error||'Avto joylashuvga qaytarilmadi');
       country.map_x=null;country.map_y=null;
     }else{
-      const x=Number($('mapX').value),y=Number($('mapY').value);
+      const rawX=$('mapX').value.trim(),rawY=$('mapY').value.trim();
+      if(rawX===''||rawY===''){setStatus('X va Y koordinatalarini kiriting yoki avto joylashuvni tanlang.');return}
+      const x=Number(rawX),y=Number(rawY);
       if(!Number.isFinite(x)||!Number.isFinite(y)||x<0||x>2048||y<0||y>1024){setStatus('X 0–2048, Y 0–1024 oralig‘ida bo‘lishi kerak.');return}
       const response=await fetch(API+'/countries/'+id+'/map-position',{method:'PUT',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({x,y})});
       const data=await response.json();if(!response.ok)throw new Error(data.error||'Koordinata saqlanmadi');
