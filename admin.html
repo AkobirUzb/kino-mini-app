@@ -33,6 +33,9 @@
 <div class="row"><button id="createCountryBtn" type="button">＋ Davlat yaratish</button></div>
 <div class="section-title">Davlat xaritadagi joyi</div>
 <div class="field"><label>DAVLAT</label><select id="mapCountrySelect"><option value="">Davlatni tanlang</option></select></div>
+<div class="field"><label>QIT'ANI O'ZGARTIRISH</label><select id="editCountryContinent"><option value="">Qit'a belgilanmagan</option></select></div>
+<div class="row"><button id="saveCountryContinentBtn" type="button">Qit'ani saqlash</button></div>
+<div class="muted" id="countryContinentStatus" style="font-size:12px;margin:4px 0 10px">Qit'a o'zgarsa, eski xarita koordinatasi avtomatik tozalanadi.</div>
 <div class="row">
   <div class="field"><label>X (0–2048)</label><input id="mapX" type="number" min="0" max="2048" step="1" placeholder="Avtomatik"></div>
   <div class="field"><label>Y (0–1024)</label><input id="mapY" type="number" min="0" max="1024" step="1" placeholder="Avtomatik"></div>
@@ -229,7 +232,31 @@ function renderMapCountryOptions(){
 function updateCountryMapFields(){
   const country=planets.find(p=>String(p.id)===$('mapCountrySelect').value);
   $('mapX').value=country?.map_x??'';$('mapY').value=country?.map_y??'';
+  const continentSelect=$('editCountryContinent');
+  if(continentSelect)continentSelect.value=country?.continent_id?String(country.continent_id):'';
   $('countryMapStatus').textContent=country&&(country.map_x!==null&&country.map_x!==undefined)?'Saqlangan: X '+country.map_x+', Y '+country.map_y:'Avtomatik generatsiya: hali qo‘lda koordinata yo‘q.';
+}
+async function saveCountryContinent(){
+  const id=Number($('mapCountrySelect').value);
+  if(!id){setStatus('Avval davlatni tanlang.');return}
+  if(!token){setStatus('Avval Admin login qiling.');return}
+  const country=planets.find(p=>Number(p.id)===id);
+  const raw=$('editCountryContinent').value;
+  const continentId=raw===''?null:Number(raw);
+  if(continentId!==null&&!Number.isSafeInteger(continentId)){setStatus("Qit'a tanlovi noto'g'ri.");return}
+  if((country?.continent_id??null)===(continentId??null)){setStatus("Qit'a o'zgarmadi.");return}
+  if(!confirm("Qit'a o'zgartiriladi. Eski xarita koordinatasi avtomatik tozalanadi, kino-davlat bog'lanishlari esa saqlanadi. Davom etamizmi?"))return;
+  try{
+    const response=await fetch(API+'/countries/'+id+'/continent',{method:'PUT',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({continent_id:continentId})});
+    const data=await response.json();if(!response.ok)throw new Error(data.error||"Qit'ani o'zgartirib bo'lmadi");
+    country.continent_id=data.country.continent_id;
+    country.continent_name=data.country.continent_name;
+    country.continent_slug=data.country.continent_slug;
+    country.map_x=null;country.map_y=null;countryMapDraft=null;
+    renderMapCountryOptions();
+    $('countryContinentStatus').textContent=data.country.continent_name?"Yangi qit'a: "+data.country.continent_name+". Eski koordinata tozalandi.":"Qit'a biriktirilmagan. Eski koordinata tozalandi.";
+    setStatus("Davlat qit'asi saqlandi. Kino bog'lanishlari o'zgarmadi.");
+  }catch(error){setStatus(error.message)}
 }
 async function saveCountryMapPosition(reset=false){
   const id=Number($('mapCountrySelect').value);
@@ -263,6 +290,17 @@ function renderContinentOptions(){
     select.appendChild(option);
   });
   select.value=previous;
+  const editSelect=$('editCountryContinent');
+  if(editSelect){
+    const current=editSelect.value;
+    editSelect.innerHTML='<option value="">Qit\'a belgilanmagan</option>';
+    continents.forEach(continent=>{
+      const option=document.createElement('option');
+      option.value=String(continent.id);option.textContent=continent.name;
+      editSelect.appendChild(option);
+    });
+    editSelect.value=current;
+  }
 }
 function fields(m){updateGlobePointFromMovie();$('title').value=m.title||'';$('command').value=m.command||'';$('category').value=m.category||'Other';$('year').value=m.release_year||'';$('imageUrl').value=m.poster_url||'';$('description').value=m.description||'';$('zoom').value=m.crop_settings?.zoom||1;$('cropX').value=m.crop_settings?.x||0;$('cropY').value=m.crop_settings?.y||0;const ids=Array.isArray(m.country_ids)?m.country_ids.map(Number):(m.planet_id?[Number(m.planet_id)]:[]);renderCountryOptions(ids);$('pinStatus').textContent=ids.length?'Tanlangan davlatlar: '+planets.filter(p=>ids.includes(Number(p.id))).map(p=>p.name).join(', '):'Davlat tanlanmagan.';mode=m.banner_shape||'rectangle';points=JSON.parse(JSON.stringify(m.polygon_points||fresh().polygon_points));setMode(mode);preview()}
 function load(i){selected=i;fields(items[i]);$('formTitle').textContent='Kinoni tahrirlash';renderList();setStatus('')}
@@ -279,6 +317,7 @@ $('newBtn').onclick=()=>{selected=-1;fields(fresh());$('formTitle').textContent=
 $('countryList').addEventListener('change',()=>saveCountryAssignments());
 $('createCountryBtn').onclick=createCountry;
 $('mapCountrySelect').addEventListener('change',()=>{countryMapDraft=null;updateCountryMapFields();drawCountryMap()});
+$('saveCountryContinentBtn').onclick=saveCountryContinent;
 $('countryMapCanvas').addEventListener('pointerdown',countryMapStartDrag);
 $('countryMapCanvas').addEventListener('pointermove',countryMapMoveDrag);
 $('countryMapCanvas').addEventListener('pointerup',countryMapEndDrag);
