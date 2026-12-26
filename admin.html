@@ -101,7 +101,27 @@ function renderPlanetOptions(){
   const select=$('planetSelect'),previous=select.value;
   select.innerHTML='';
   const empty=document.createElement('option');empty.value='';empty.textContent='Davlatni tanlang';select.appendChild(empty);
-  planets.forEach(planet=>{const option=document.createElement('option');option.value=String(planet.id);option.textContent=planet.name+' ('+planet.movie_count+')';select.appendChild(option)});
+
+  // Genres stay as separate filters, not Battleworld countries.
+  const countries=planets.filter(planet=>planet.planet_type!=='genre');
+  const groups=new Map();
+  countries.forEach(planet=>{
+    const groupName=planet.continent_name||"Qit'a belgilanmagan";
+    if(!groups.has(groupName))groups.set(groupName,[]);
+    groups.get(groupName).push(planet);
+  });
+
+  [...groups.entries()].forEach(([continentName,items])=>{
+    const group=document.createElement('optgroup');
+    group.label=continentName;
+    items.forEach(planet=>{
+      const option=document.createElement('option');
+      option.value=String(planet.id);
+      option.textContent=planet.name+' ('+planet.movie_count+')';
+      group.appendChild(option);
+    });
+    select.appendChild(group);
+  });
   select.value=previous;
 }
 function fields(m){updateGlobePointFromMovie();$('title').value=m.title||'';$('command').value=m.command||'';$('category').value=m.category||'Other';$('year').value=m.release_year||'';$('imageUrl').value=m.poster_url||'';$('description').value=m.description||'';$('zoom').value=m.crop_settings?.zoom||1;$('cropX').value=m.crop_settings?.x||0;$('cropY').value=m.crop_settings?.y||0;$('planetSelect').value=m.planet_id?String(m.planet_id):'';$('pinStatus').textContent=m.planet_name?'Tanlangan davlat: '+m.planet_name+'.':'Davlat tanlanmagan.';mode=m.banner_shape||'rectangle';points=JSON.parse(JSON.stringify(m.polygon_points||fresh().polygon_points));setMode(mode);preview()}
