@@ -315,10 +315,10 @@ export default {
              p.sort_order, p.is_active,
              (SELECT COUNT(*) FROM movie_planets mp
               JOIN movies m ON m.id = mp.movie_id
-              WHERE mp.planet_id = p.id AND mp.relation_type = 'primary' AND m.is_active = 1) AS movie_count,
+              WHERE mp.planet_id = p.id AND mp.relation_type IN ('primary','tag') AND m.is_active = 1) AS movie_count,
              (SELECT group_concat(mp.movie_id, ',') FROM movie_planets mp
               JOIN movies m ON m.id = mp.movie_id
-              WHERE mp.planet_id = p.id AND mp.relation_type = 'primary' AND m.is_active = 1) AS movie_ids
+              WHERE mp.planet_id = p.id AND mp.relation_type IN ('primary','tag') AND m.is_active = 1) AS movie_ids
            FROM planets p
            LEFT JOIN continents c ON c.id = p.continent_id AND c.is_active = 1
            WHERE p.is_active = 1
@@ -360,7 +360,9 @@ export default {
               ORDER BY p.sort_order, p.id LIMIT 1) AS planet_slug,
              (SELECT p.name FROM movie_planets mp JOIN planets p ON p.id = mp.planet_id
               WHERE mp.movie_id = movies.id AND mp.relation_type = 'primary' AND p.is_active = 1
-              ORDER BY p.sort_order, p.id LIMIT 1) AS planet_name
+              ORDER BY p.sort_order, p.id LIMIT 1) AS planet_name,
+             (SELECT group_concat(mp.planet_id, ',') FROM movie_planets mp JOIN planets p ON p.id = mp.planet_id
+              WHERE mp.movie_id = movies.id AND p.is_active = 1 AND p.planet_type != 'genre') AS country_ids
            FROM movies
            WHERE is_active = 1
            ORDER BY sort_order, id`
@@ -408,6 +410,95 @@ export default {
       // ADMIN AUTHENTICATION
       if (!await requireAdmin(request, env)) {
         return json({ error: "Admin login talab qilinadi." }, 401);
+      }
+
+      // CREATE A BATTLEWORLD COUNTRY
+      if (request.method === "POST" && url.pathname === "/countries") {
+        const body = await request.json();
+        const name = String(body?.name || "").trim();
+        const continentId = Number(body?.continent_id);
+        const slug = String(body?.slug || name)
+          .normalize("NFKD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-|-$/g, "")
+          .slice(0, 80);
+
+        if (!name || name.length > 80 || !slug) {
+          return json({ error: "Davlat nomi 1–80 belgi bo‘lishi kerak." }, 400);
+        }
+        if (!Number.isSafeInteger(continentId) || continentId < 1) {
+          return json({ error: "Qit'a tanlanishi shart." }, 400);
+        }
+        const continent = await env.DB.prepare(
+          "SELECT id FROM continents WHERE id = ? AND is_active = 1"
+        ).bind(continentId).first();
+        if (!continent) return json({ error: "Qit'a topilmadi." }, 404);
+
+        const exists = await env.DB.prepare(
+          "SELECT id FROM planets WHERE slug = ?"
+        ).bind(slug).first();
+        if (exists) return json({ error: "Bu slug bilan davlat allaqachon mavjud." }, 409);
+
+        const result = await env.DB.prepare(
+          `INSERT INTO planets
+            (slug, name, planet_type, description, continent_id, sort_order, is_active)
+           VALUES (?, ?, 'studio', ?, ?, COALESCE((SELECT MAX(sort_order) + 1 FROM planets), 0), 1)`
+        ).bind(slug, name, String(body.description || "").slice(0, 500), continentId).run();
+
+        const country = await env.DB.prepare(
+          "SELECT p.id,p.slug,p.name,p.planet_type,p.continent_id,c.slug AS continent_slug,c.name AS continent_name,p.description,p.sort_order,p.is_active FROM planets p LEFT JOIN continents c ON c.id=p.continent_id WHERE p.id=?"
+        ).bind(result.meta.last_row_id).first();
+        return json({ ok: true, country }, 201);
+      }
+
+      // ASSIGN A MOVIE TO MULTIPLE BATTLEWORLD COUNTRIES
+      const countriesMatch = url.pathname.match(/^\/movies\/(\d+)\/countries$/);
+      if (countriesMatch && request.method === "PUT") {
+        const movieId = Number(countriesMatch[1]);
+        if (!Number.isSafeInteger(movieId) || movieId < 1) {
+          return json({ error: "Kino ID noto‘g‘ri." }, 400);
+        }
+        const body = await request.json();
+        if (!body || !Array.isArray(body.country_ids) || body.country_ids.length > 30) {
+          return json({ error: "country_ids ro‘yxati noto‘g‘ri (0–30 ta davlat)." }, 400);
+        }
+        const countryIds = [...new Set(body.country_ids.map(Number))];
+        if (countryIds.some(id => !Number.isSafeInteger(id) || id < 1)) {
+          return json({ error: "Davlat ID noto‘g‘ri." }, 400);
+        }
+        const movie = await env.DB.prepare(
+          "SELECT id FROM movies WHERE id = ?"
+        ).bind(movieId).first();
+        if (!movie) return json({ error: "Kino topilmadi." }, 404);
+
+        if (countryIds.length) {
+          const placeholders = countryIds.map(() => "?").join(",");
+          const { results: validCountries } = await env.DB.prepare(
+            `SELECT id FROM planets WHERE is_active = 1 AND planet_type != 'genre' AND id IN (${placeholders})`
+          ).bind(...countryIds).all();
+          if (validCountries.length !== countryIds.length) {
+            return json({ error: "Ro‘yxatda mavjud bo‘lmagan yoki janr sifatida belgilangan davlat bor." }, 400);
+          }
+        }
+
+        const statements = [
+          env.DB.prepare(
+            "DELETE FROM movie_planets WHERE movie_id = ? AND planet_id IN (SELECT id FROM planets WHERE planet_type != 'genre')"
+          ).bind(movieId)
+        ];
+        countryIds.forEach((countryId, index) => {
+          statements.push(env.DB.prepare(
+            "INSERT INTO movie_planets (movie_id, planet_id, relation_type) VALUES (?, ?, ?) ON CONFLICT(movie_id, planet_id) DO UPDATE SET relation_type = excluded.relation_type"
+          ).bind(movieId, countryId, index === 0 ? "primary" : "tag"));
+        });
+        await env.DB.batch(statements);
+
+        const { results: assigned } = await env.DB.prepare(
+          "SELECT p.id,p.slug,p.name,p.continent_id,c.name AS continent_name,mp.relation_type FROM movie_planets mp JOIN planets p ON p.id=mp.planet_id LEFT JOIN continents c ON c.id=p.continent_id WHERE mp.movie_id=? AND p.planet_type!='genre' ORDER BY CASE mp.relation_type WHEN 'primary' THEN 0 ELSE 1 END,p.sort_order,p.id"
+        ).bind(movieId).all();
+        return json({ ok: true, movie_id: movieId, countries: assigned });
       }
 
       // PIN / UNPIN A MOVIE TO A TERRITORY
