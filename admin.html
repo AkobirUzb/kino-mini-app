@@ -198,8 +198,10 @@ function countryMapStartDrag(event){
   const continent=countryMapRegions.find(c=>Number(c.id)===Number(country.continent_id));
   if(!continent)return;
   const point=countryMapCanvasPoint(event);
-  if(!countryMapInside(point.x,point.y,continent.points)){$('countryMapStatus').textContent="Nuqtani tanlangan qit'a hududi ichiga joylashtiring.";return}
-  countryMapDraft={id:country.id,x:point.x,y:point.y};countryMapDrag=true;
+  const current=countryMapCountrySites(continent).find(site=>Number(site.country.id)===Number(country.id))?.point;
+  if(!current||Math.hypot(point.x-current.x,point.y-current.y)>38){$('countryMapStatus').textContent="Davlatning sariq nuqtasini ushlab sudrang.";return}
+  if(!countryMapInside(point.x,point.y,continent.points)){$('countryMapStatus').textContent="Nuqtani tanlangan qit'a hududi ichida qoldiring.";return}
+  countryMapDraft={id:country.id,x:current.x,y:current.y};countryMapDrag=true;
   $('countryMapCanvas').classList.add("dragging");$('countryMapCanvas').setPointerCapture(event.pointerId);
   $('mapX').value=point.x.toFixed(1);$('mapY').value=point.y.toFixed(1);
   $('countryMapStatus').textContent="Yangi joy tanlandi. Saqlash tugmasini bosing.";drawCountryMap();
