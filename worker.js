@@ -457,7 +457,7 @@ export default {
       }
 
       // REASSIGN A BATTLEWORLD COUNTRY TO A CONTINENT
-      const countryContinentMatch = url.pathname.match(/^\\/countries\\/(\\d+)\\/continent$/);
+      const countryContinentMatch = url.pathname.match(new RegExp("^/countries/(\\d+)/continent$"));
       if (countryContinentMatch && request.method === "PUT") {
         const countryId = Number(countryContinentMatch[1]);
         const body = await request.json();
