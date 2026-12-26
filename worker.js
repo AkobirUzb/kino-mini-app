@@ -558,7 +558,7 @@ export default {
           return json({ error: "Xarita koordinatalari noto‘g‘ri (x: 0–2048, y: 0–1024)." }, 400);
         }
         const { results: activeContinents } = await env.DB.prepare(
-          "SELECT id,slug,name FROM continents WHERE is_active=1 ORDER BY sort_order,id"
+          "SELECT id,slug,name FROM continents WHERE is_active=1 ORDER BY sort_order,id LIMIT 8"
         ).all();
         const continentIndex = activeContinents.findIndex(item => Number(item.id) === Number(country.continent_id));
         if (continentIndex < 0) return json({ error: "Davlat avval faol qit'aga biriktirilishi kerak." }, 400);
