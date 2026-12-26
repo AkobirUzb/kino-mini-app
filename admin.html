@@ -244,7 +244,7 @@ async function saveCountryContinent(){
   const raw=$('editCountryContinent').value;
   const continentId=raw===''?null:Number(raw);
   if(continentId!==null&&!Number.isSafeInteger(continentId)){setStatus("Qit'a tanlovi noto'g'ri.");return}
-  if((country?.continent_id??null)===(continentId??null)){setStatus("Qit'a o'zgarmadi.");return}
+  if(Number(country?.continent_id??0)===Number(continentId??0)){setStatus("Qit'a o'zgarmadi.");return}
   if(!confirm("Qit'a o'zgartiriladi. Eski xarita koordinatasi avtomatik tozalanadi, kino-davlat bog'lanishlari esa saqlanadi. Davom etamizmi?"))return;
   try{
     const response=await fetch(API+'/countries/'+id+'/continent',{method:'PUT',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({continent_id:continentId})});
@@ -274,6 +274,9 @@ async function saveCountryMapPosition(reset=false){
       if(rawX===''||rawY===''){setStatus('X va Y koordinatalarini kiriting yoki avto joylashuvni tanlang.');return}
       const x=Number(rawX),y=Number(rawY);
       if(!Number.isFinite(x)||!Number.isFinite(y)||x<0||x>2048||y<0||y>1024){setStatus('X 0–2048, Y 0–1024 oralig‘ida bo‘lishi kerak.');return}
+      const continent=countryMapRegions.find(region=>Number(region.id)===Number(country?.continent_id));
+      if(!continent){setStatus("Davlat avval faol qit'aga biriktirilishi kerak.");return}
+      if(!countryMapInside(x,y,continent.points)){setStatus("Koordinata tanlangan qit'a hududidan tashqarida. Xarita ichidan nuqta tanlang.");return}
       const response=await fetch(API+'/countries/'+id+'/map-position',{method:'PUT',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({x,y})});
       const data=await response.json();if(!response.ok)throw new Error(data.error||'Koordinata saqlanmadi');
       country.map_x=data.map_x;country.map_y=data.map_y;countryMapDraft=null;
