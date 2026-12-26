@@ -350,11 +350,14 @@ export default {
         const area = Math.abs(normalized.reduce((sum,p,i)=>{const q=normalized[(i+1)%normalized.length];return sum+p[0]*q[1]-q[0]*p[1]},0))/2;
         if (area < 500) return json({ error: "Qit'a shakli juda kichik yoki buzilgan." }, 400);
         const orient=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
-        const intersects=(a,b,c,d)=>{const o1=orient(a,b,c),o2=orient(a,b,d),o3=orient(c,d,a),o4=orient(c,d,b);return o1*o2 < 0 && o3*o4 < 0};
+        const onSegment=(a,b,p)=>Math.min(a[0],b[0])-1e-8<=p[0]&&p[0]<=Math.max(a[0],b[0])+1e-8&&Math.min(a[1],b[1])-1e-8<=p[1]&&p[1]<=Math.max(a[1],b[1])+1e-8;
+        const intersects=(a,b,c,d)=>{const o1=orient(a,b,c),o2=orient(a,b,d),o3=orient(c,d,a),o4=orient(c,d,b);if(o1*o2<0&&o3*o4<0)return true;return (Math.abs(o1)<1e-8&&onSegment(a,b,c))||(Math.abs(o2)<1e-8&&onSegment(a,b,d))||(Math.abs(o3)<1e-8&&onSegment(c,d,a))||(Math.abs(o4)<1e-8&&onSegment(c,d,b))};
         for(let i=0;i<normalized.length;i++)for(let j=i+1;j<normalized.length;j++){
-          if(j===i||j===(i+1)%normalized.length||i===(j+1)%normalized.length)continue;
+          if(j===(i+1)%normalized.length||i===(j+1)%normalized.length)continue;
           if(intersects(normalized[i],normalized[(i+1)%normalized.length],normalized[j],normalized[(j+1)%normalized.length]))return json({error:"Chegara chiziqlari kesishib qolmasligi kerak."},400);
         }
+        const {results:anchoredCountries}=await env.DB.prepare("SELECT map_x,map_y FROM planets WHERE continent_id=? AND is_active=1 AND map_x IS NOT NULL AND map_y IS NOT NULL").bind(continentId).all();
+        if(anchoredCountries.some(country=>!battleworldPointInside(Number(country.map_x),Number(country.map_y),normalized)))return json({error:"Yangi chegara saqlangan davlat nuqtasini tashqarida qoldiradi. Avval davlat nuqtasini ichkariga ko'chiring."},409);
         await env.DB.prepare("UPDATE continents SET map_polygon=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(JSON.stringify(normalized),continentId).run();
         return json({ ok: true, continent_id: continentId, map_polygon: normalized });
       }
