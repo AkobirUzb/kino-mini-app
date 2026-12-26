@@ -457,7 +457,7 @@ export default {
       }
 
       // SAVE A COUNTRY'S PERSISTENT MAP ANCHOR
-      const countryMapMatch = url.pathname.match(/^\\/countries\\/(\\d+)\\/map-position$/);
+      const countryMapMatch = url.pathname.match(/^\/countries\/(\d+)\/map-position$/);
       if (countryMapMatch && request.method === "PUT") {
         const countryId = Number(countryMapMatch[1]);
         const body = await request.json();
