@@ -31,6 +31,14 @@
 <div class="field"><label>DAVLAT NOMI</label><input id="newCountryName" maxlength="80" placeholder="Masalan: Marvel"></div>
 <div class="field"><label>QIT'A</label><select id="newCountryContinent"><option value="">Qit'ani tanlang</option></select></div>
 <div class="row"><button id="createCountryBtn" type="button">＋ Davlat yaratish</button></div>
+<div class="section-title">Davlat xaritadagi joyi</div>
+<div class="field"><label>DAVLAT</label><select id="mapCountrySelect"><option value="">Davlatni tanlang</option></select></div>
+<div class="row">
+  <div class="field"><label>X (0–2048)</label><input id="mapX" type="number" min="0" max="2048" step="1" placeholder="Avtomatik"></div>
+  <div class="field"><label>Y (0–1024)</label><input id="mapY" type="number" min="0" max="1024" step="1" placeholder="Avtomatik"></div>
+</div>
+<div class="row"><button id="saveCountryMapBtn" type="button">Davlat koordinatasini saqlash</button><button id="resetCountryMapBtn" type="button">Avto joylashuv</button></div>
+<div class="muted" id="countryMapStatus" style="font-size:12px;margin:8px 0 12px">Koordinata berilmagan davlatlar avtomatik joylashadi.</div>
 <div class="section-title">Banner shakli</div>
 <div class="tabs"><button id="rectTab" class="active">Default</button><button id="customTab">Custom polygon</button></div>
 <div class="tools"><button id="addPoint">＋ Burchak qo‘shish</button><button id="resetShape">To‘rtburchakka qaytarish</button></div>
@@ -134,6 +142,44 @@ function selectedCountryIds(){
   return [...$('countryList').querySelectorAll('input[type="checkbox"]:checked')]
     .map(input=>Number(input.value)).filter(Number.isSafeInteger);
 }
+function renderMapCountryOptions(){
+  const select=$('mapCountrySelect'),previous=select.value;
+  select.innerHTML='<option value="">Davlatni tanlang</option>';
+  planets.filter(p=>p.planet_type!=='genre').forEach(country=>{
+    const option=document.createElement('option');option.value=String(country.id);
+    option.textContent=(country.continent_name||"Qit'a belgilanmagan")+' — '+country.name;
+    select.appendChild(option);
+  });
+  select.value=previous;
+  if(!select.value&&select.options.length>1)select.selectedIndex=1;
+  updateCountryMapFields();
+}
+function updateCountryMapFields(){
+  const country=planets.find(p=>String(p.id)===$('mapCountrySelect').value);
+  $('mapX').value=country?.map_x??'';$('mapY').value=country?.map_y??'';
+  $('countryMapStatus').textContent=country&&(country.map_x!==null&&country.map_x!==undefined)?'Saqlangan: X '+country.map_x+', Y '+country.map_y:'Avtomatik generatsiya: hali qo‘lda koordinata yo‘q.';
+}
+async function saveCountryMapPosition(reset=false){
+  const id=Number($('mapCountrySelect').value);
+  if(!id){setStatus('Avval davlatni tanlang.');return}
+  if(!token){setStatus('Avval Admin login qiling.');return}
+  const country=planets.find(p=>Number(p.id)===id);
+  try{
+    if(reset){
+      // NULL values restore deterministic automatic placement.
+      const response=await fetch(API+'/countries/'+id+'/map-position',{method:'PUT',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({reset:true})});
+      const data=await response.json();if(!response.ok)throw new Error(data.error||'Avto joylashuvga qaytarilmadi');
+      country.map_x=null;country.map_y=null;
+    }else{
+      const x=Number($('mapX').value),y=Number($('mapY').value);
+      if(!Number.isFinite(x)||!Number.isFinite(y)||x<0||x>2048||y<0||y>1024){setStatus('X 0–2048, Y 0–1024 oralig‘ida bo‘lishi kerak.');return}
+      const response=await fetch(API+'/countries/'+id+'/map-position',{method:'PUT',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({x,y})});
+      const data=await response.json();if(!response.ok)throw new Error(data.error||'Koordinata saqlanmadi');
+      country.map_x=data.map_x;country.map_y=data.map_y;
+    }
+    updateCountryMapFields();setStatus(reset?'Davlat avtomatik joylashuvga qaytarildi.':'Davlat xarita koordinatasi saqlandi.');
+  }catch(error){setStatus(error.message)}
+}
 function renderContinentOptions(){
   const select=$('newCountryContinent'),previous=select.value;
   select.innerHTML='<option value="">Qit\'ani tanlang</option>';
@@ -158,6 +204,9 @@ $('shapeCanvas').addEventListener('pointerup',()=>drag=-1);
 $('newBtn').onclick=()=>{selected=-1;fields(fresh());$('formTitle').textContent='Yangi kino';renderList();setStatus('Yangi kino ma’lumotlarini kiriting.')};
 $('countryList').addEventListener('change',()=>saveCountryAssignments());
 $('createCountryBtn').onclick=createCountry;
+$('mapCountrySelect').addEventListener('change',updateCountryMapFields);
+$('saveCountryMapBtn').onclick=()=>saveCountryMapPosition(false);
+$('resetCountryMapBtn').onclick=()=>saveCountryMapPosition(true);
 $('saveBtn').onclick=save;$('clearBtn').onclick=()=>{selected=-1;fields(fresh());$('formTitle').textContent='Yangi kino';renderList();setStatus('Forma tozalandi.')};
 $('deleteBtn').onclick=async()=>{if(selected<0)return;if(!token){setStatus('Avval Admin login qiling.');return}if(!confirm('Bu kinoni D1 bazadan o‘chirasizmi?'))return;try{let r=await fetch(API+'/movies/'+items[selected].id,{method:'DELETE',headers:{Authorization:'Bearer '+token}}),d=await r.json();if(!r.ok)throw new Error(d.error||'O‘chirishda xato');selected=-1;fields(fresh());$('formTitle').textContent='Yangi kino';await loadMovies();setStatus('Kino D1 bazadan o‘chirildi.')}catch(e){setStatus(e.message)}};
 $('rectTab').onclick=()=>setMode('rectangle');$('customTab').onclick=()=>setMode('custom');
@@ -184,7 +233,7 @@ async function loadMovies(){
     });
     items.sort((a,b)=>String(a.title||'').localeCompare(String(b.title||''),'uz',{sensitivity:'base',numeric:true}));
     selected=selectedMovieId==null?-1:items.findIndex(movie=>String(movie.id)===String(selectedMovieId));
-    renderCountryOptions(selected>=0?(items[selected].country_ids||[]):[]);renderContinentOptions();renderList();if(selected>=0)updateGlobePointFromMovie();
+    renderCountryOptions(selected>=0?(items[selected].country_ids||[]):[]);renderContinentOptions();renderMapCountryOptions();renderList();if(selected>=0)updateGlobePointFromMovie();
     if(selected<0&&selectedMovieId!=null){fields(fresh())}else if(selected>=0){fields(items[selected])}
     $('connectionNotice').innerHTML='<b>Ulanish:</b> D1 bazadan '+items.length+' ta kino va '+planets.length+' ta davlat yuklandi. '+(token?'Admin sessiyasi mavjud.':'Saqlash uchun admin login kerak.');
   }catch(e){$('connectionNotice').textContent='API bilan bog‘lanishda xato: '+e.message}
