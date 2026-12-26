@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#0a1020"><title>Kino shari — Admin</title>
 <style>
 :root{color-scheme:dark;--bg:#080d18;--panel:#111a2b;--panel2:#17243a;--line:#283750;--text:#edf3ff;--muted:#9eacc2;--blue:#7db5ff;--danger:#ff727c}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% 0,#17294a 0,transparent 35%),var(--bg);color:var(--text);font:14px Inter,system-ui,sans-serif}button,input,select,textarea{font:inherit}button{cursor:pointer;border:1px solid var(--line);border-radius:10px;padding:10px 14px;background:#1b2a43;color:var(--text)}button.primary{background:#d9e9ff;color:#101b2d;border-color:#d9e9ff;font-weight:750}button.danger{color:#ff9aa2;border-color:#71333c;background:#321b25}button:disabled{opacity:.4;cursor:not-allowed}.top{height:66px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 24px;background:#0b1220dd;position:sticky;top:0;z-index:3;backdrop-filter:blur(16px)}.brand{font-size:18px;font-weight:800;letter-spacing:-.5px}.brand span{color:var(--blue)}.wrap{max-width:1440px;margin:auto;padding:24px}.head{display:flex;align-items:end;justify-content:space-between;gap:16px;margin-bottom:20px}.head h1{font-size:27px;margin:0 0 5px}.muted{color:var(--muted)}.layout{display:grid;grid-template-columns:290px minmax(0,1fr);gap:18px}.panel{background:linear-gradient(145deg,#131e31,#0e1727);border:1px solid var(--line);border-radius:16px;padding:18px;min-width:0}.sidebar h3,.panel h2{margin:0 0 14px}.movie-list{display:grid;gap:8px;max-height:65vh;overflow:auto}.movie{display:flex;align-items:center;gap:10px;text-align:left;width:100%;background:#101a2b}.movie.active{border-color:#6faaff;background:#1a2b46}.thumb{width:45px;height:34px;object-fit:cover;border-radius:5px;background:#283750}.empty{padding:18px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:12px}.editor-grid{display:grid;grid-template-columns:minmax(250px,1fr) minmax(300px,1.1fr);gap:18px}.field{display:grid;gap:6px;margin-bottom:13px}.field label{color:#bac8dc;font-size:12px;font-weight:650}.field input,.field select,.field textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:9px;background:#0a1322;color:var(--text);outline:none}.field textarea{min-height:75px;resize:vertical}.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.row>*{flex:1}.tabs{display:flex;gap:7px;margin-bottom:14px}.tabs button.active{background:#25466f;border-color:#609bdf}.stage{position:relative;min-height:360px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:radial-gradient(ellipse at 50% 35%,#243b5c,#0a1120 70%);display:grid;place-items:center}.preview{width:min(82%,420px);aspect-ratio:1.6;position:relative;display:grid;place-items:center;filter:drop-shadow(0 12px 22px #0009)}.preview img{width:100%;height:100%;object-fit:cover;clip-path:polygon(var(--poly,0 0,100% 0,100% 100%,0 100%));background:#23334b}.preview .fallback{position:absolute;color:#d8e6fa;font-weight:800;text-align:center;padding:12px;pointer-events:none}.stage canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}.globe-map-wrap{margin-top:12px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#091322}.globe-map{display:block;width:100%;aspect-ratio:2/1;touch-action:none;cursor:crosshair}.map-help{font-size:11px;color:var(--muted);padding:8px 10px;line-height:1.45}.stage .empty-hint{position:absolute;bottom:12px;left:0;right:0;text-align:center;color:#8292aa;font-size:11px;pointer-events:none}.tools{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.status{font-size:12px;color:#a9bad2;min-height:18px}.notice{padding:11px 13px;border:1px solid #5c4c28;background:#2b2415;color:#f2dba5;border-radius:10px;font-size:12px;line-height:1.5;margin-bottom:16px}.section-title{font-size:13px;color:#a9bad2;margin:18px 0 10px;font-weight:750;text-transform:uppercase;letter-spacing:.08em}.hidden{display:none!important}@media(max-width:850px){.layout{grid-template-columns:1fr}.movie-list{max-height:220px;grid-template-columns:repeat(2,minmax(0,1fr))}.editor-grid{grid-template-columns:1fr}.wrap{padding:14px}.top{padding:0 14px}.stage{min-height:300px}}@media(max-width:460px){.movie-list{grid-template-columns:1fr}.head{align-items:start;flex-direction:column}.stage{min-height:260px}}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% 0,#17294a 0,transparent 35%),var(--bg);color:var(--text);font:14px Inter,system-ui,sans-serif}button,input,select,textarea{font:inherit}button{cursor:pointer;border:1px solid var(--line);border-radius:10px;padding:10px 14px;background:#1b2a43;color:var(--text)}button.primary{background:#d9e9ff;color:#101b2d;border-color:#d9e9ff;font-weight:750}button.danger{color:#ff9aa2;border-color:#71333c;background:#321b25}button:disabled{opacity:.4;cursor:not-allowed}.top{height:66px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 24px;background:#0b1220dd;position:sticky;top:0;z-index:3;backdrop-filter:blur(16px)}.brand{font-size:18px;font-weight:800;letter-spacing:-.5px}.brand span{color:var(--blue)}.wrap{max-width:1440px;margin:auto;padding:24px}.head{display:flex;align-items:end;justify-content:space-between;gap:16px;margin-bottom:20px}.head h1{font-size:27px;margin:0 0 5px}.muted{color:var(--muted)}.layout{display:grid;grid-template-columns:290px minmax(0,1fr);gap:18px}.panel{background:linear-gradient(145deg,#131e31,#0e1727);border:1px solid var(--line);border-radius:16px;padding:18px;min-width:0}.sidebar h3,.panel h2{margin:0 0 14px}.movie-list{display:grid;gap:8px;max-height:65vh;overflow:auto}.movie{display:flex;align-items:center;gap:10px;text-align:left;width:100%;background:#101a2b}.movie.active{border-color:#6faaff;background:#1a2b46}.thumb{width:45px;height:34px;object-fit:cover;border-radius:5px;background:#283750}.empty{padding:18px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:12px}.editor-grid{display:grid;grid-template-columns:minmax(250px,1fr) minmax(300px,1.1fr);gap:18px}.field{display:grid;gap:6px;margin-bottom:13px}.field label{color:#bac8dc;font-size:12px;font-weight:650}.field input,.field select,.field textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:9px;background:#0a1322;color:var(--text);outline:none}.field textarea{min-height:75px;resize:vertical}.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.row>*{flex:1}.tabs{display:flex;gap:7px;margin-bottom:14px}.tabs button.active{background:#25466f;border-color:#609bdf}.stage{position:relative;min-height:360px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:radial-gradient(ellipse at 50% 35%,#243b5c,#0a1120 70%);display:grid;place-items:center}.preview{width:min(82%,420px);aspect-ratio:1.6;position:relative;display:grid;place-items:center;filter:drop-shadow(0 12px 22px #0009)}.preview img{width:100%;height:100%;object-fit:cover;clip-path:polygon(var(--poly,0 0,100% 0,100% 100%,0 100%));background:#23334b}.preview .fallback{position:absolute;color:#d8e6fa;font-weight:800;text-align:center;padding:12px;pointer-events:none}.stage canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}.country-map-editor{margin:12px 0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#081321}.country-map-editor canvas{display:block;width:100%;aspect-ratio:2/1;touch-action:none;cursor:grab}.country-map-editor canvas.dragging{cursor:grabbing}.country-map-legend{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 10px;color:var(--muted);font-size:11px}.country-map-legend span{display:flex;align-items:center;gap:6px}.country-map-legend i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#f8d36b}.globe-map-wrap{margin-top:12px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#091322}.globe-map{display:block;width:100%;aspect-ratio:2/1;touch-action:none;cursor:crosshair}.map-help{font-size:11px;color:var(--muted);padding:8px 10px;line-height:1.45}.stage .empty-hint{position:absolute;bottom:12px;left:0;right:0;text-align:center;color:#8292aa;font-size:11px;pointer-events:none}.tools{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.status{font-size:12px;color:#a9bad2;min-height:18px}.notice{padding:11px 13px;border:1px solid #5c4c28;background:#2b2415;color:#f2dba5;border-radius:10px;font-size:12px;line-height:1.5;margin-bottom:16px}.section-title{font-size:13px;color:#a9bad2;margin:18px 0 10px;font-weight:750;text-transform:uppercase;letter-spacing:.08em}.hidden{display:none!important}@media(max-width:850px){.layout{grid-template-columns:1fr}.movie-list{max-height:220px;grid-template-columns:repeat(2,minmax(0,1fr))}.editor-grid{grid-template-columns:1fr}.wrap{padding:14px}.top{padding:0 14px}.stage{min-height:300px}}@media(max-width:460px){.movie-list{grid-template-columns:1fr}.head{align-items:start;flex-direction:column}.stage{min-height:260px}}
 </style>
 </head>
 <body>
@@ -39,6 +39,10 @@
 </div>
 <div class="row"><button id="saveCountryMapBtn" type="button">Davlat koordinatasini saqlash</button><button id="resetCountryMapBtn" type="button">Avto joylashuv</button></div>
 <div class="muted" id="countryMapStatus" style="font-size:12px;margin:8px 0 12px">Koordinata berilmagan davlatlar avtomatik joylashadi.</div>
+<div class="country-map-editor">
+  <canvas id="countryMapCanvas" width="2048" height="1024" aria-label="Battleworld davlat xaritasi"></canvas>
+  <div class="country-map-legend"><span><i></i> Tanlangan davlat</span><span>Davlatni tanlang, xaritadagi nuqtasini sudrang, so‘ng saqlang.</span></div>
+</div>
 <div class="section-title">Banner shakli</div>
 <div class="tabs"><button id="rectTab" class="active">Default</button><button id="customTab">Custom polygon</button></div>
 <div class="tools"><button id="addPoint">＋ Burchak qo‘shish</button><button id="resetShape">To‘rtburchakka qaytarish</button></div>
@@ -142,6 +146,71 @@ function selectedCountryIds(){
   return [...$('countryList').querySelectorAll('input[type="checkbox"]:checked')]
     .map(input=>Number(input.value)).filter(Number.isSafeInteger);
 }
+const COUNTRY_MAP_LAYOUT=[[256,245,190,122],[768,245,190,122],[1280,245,190,122],[1792,245,190,122],[256,760,190,122],[768,760,190,122],[1280,760,190,122],[1792,760,190,122]];
+const COUNTRY_MAP_PALETTE=["#355d83","#6a4c85","#3f766d","#8a6541","#476b91","#80515b","#597b49","#6c6b83"];
+let countryMapDraft=null,countryMapDrag=false,countryMapRegions=[];
+function countryMapHash(value){let h=2166136261;for(const ch of String(value||"")){h^=ch.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0}
+function countryMapPolygon(cx,cy,rx,ry,seed){const points=[],count=72,phase=(seed%997)/997*Math.PI*2;for(let i=0;i<count;i++){const angle=i/count*Math.PI*2,wave=1+.105*Math.sin(angle*3+phase)+.065*Math.cos(angle*5-phase*.7)+.035*Math.sin(angle*9+phase*1.4);points.push([cx+Math.cos(angle)*rx*wave,cy+Math.sin(angle)*ry*wave])}return points}
+function countryMapInside(x,y,points){let inside=false;for(let i=0,j=points.length-1;i<points.length;j=i++){const [xi,yi]=points[i],[xj,yj]=points[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)inside=!inside}return inside}
+function countryMapBuildRegions(){
+  countryMapRegions=continents.slice(0,8).map((continent,index)=>{const layout=COUNTRY_MAP_LAYOUT[index]||COUNTRY_MAP_LAYOUT[7],[cx,cy,rx,ry]=layout;return {...continent,layout,points:countryMapPolygon(cx,cy,rx,ry,countryMapHash(continent.slug||continent.name||index))}});
+}
+function countryMapCountrySites(continent){
+  const countries=planets.filter(country=>Number(country.continent_id)===Number(continent.id)&&country.planet_type!=="genre").sort((a,b)=>(Number(a.sort_order)||0)-(Number(b.sort_order)||0)||Number(a.id)-Number(b.id));
+  const [cx,cy,rx,ry]=continent.layout;
+  return countries.map((country,index)=>{
+    const angle=index*2.399963229728653+(countryMapHash(country.slug)%1000)/1000*.22,radius=.29+((countryMapHash(country.slug)>>8)%18)/100;
+    let point={x:cx+Math.cos(angle)*rx*radius,y:cy+Math.sin(angle)*ry*radius};
+    if(country.map_x!==null&&country.map_x!==undefined&&country.map_y!==null&&country.map_y!==undefined&&Number.isFinite(Number(country.map_x))&&Number.isFinite(Number(country.map_y)))point={x:Number(country.map_x),y:Number(country.map_y)};
+    if(!countryMapInside(point.x,point.y,continent.points))point={x:cx,y:cy};
+    if(countryMapDraft&&Number(countryMapDraft.id)===Number(country.id))point={x:countryMapDraft.x,y:countryMapDraft.y};
+    return {country,point};
+  });
+}
+function drawCountryMap(){
+  const canvas=$('countryMapCanvas'),ctx=canvas.getContext('2d');if(!ctx)return;
+  ctx.clearRect(0,0,2048,1024);ctx.fillStyle="#081321";ctx.fillRect(0,0,2048,1024);
+  ctx.strokeStyle="rgba(160,190,225,.07)";ctx.lineWidth=1;
+  for(let x=0;x<=2048;x+=128){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,1024);ctx.stroke()}
+  for(let y=0;y<=1024;y+=128){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(2048,y);ctx.stroke()}
+  countryMapBuildRegions();
+  countryMapRegions.forEach((continent,index)=>{
+    const points=continent.points;ctx.beginPath();ctx.moveTo(points[0][0],points[0][1]);for(let i=1;i<points.length;i++)ctx.lineTo(points[i][0],points[i][1]);ctx.closePath();
+    ctx.fillStyle=COUNTRY_MAP_PALETTE[index]+"bb";ctx.strokeStyle=COUNTRY_MAP_PALETTE[index];ctx.lineWidth=5;ctx.fill();ctx.stroke();
+    ctx.fillStyle="#eaf2ff";ctx.font="bold 28px system-ui";ctx.textAlign="center";ctx.fillText(continent.name,continent.layout[0],continent.layout[1]-continent.layout[3]-20);
+    countryMapCountrySites(continent).forEach(({country,point})=>{
+      const selectedId=Number($('mapCountrySelect').value),active=Number(country.id)===selectedId;
+      ctx.beginPath();ctx.arc(point.x,point.y,active?19:10,0,Math.PI*2);ctx.fillStyle=active?"#f8d36b":"#d7e8ff";ctx.fill();
+      ctx.strokeStyle=active?"#fff4bd":"#20354d";ctx.lineWidth=active?6:4;ctx.stroke();
+      ctx.fillStyle=active?"#fff4bd":"#dce8f7";ctx.font=active?"bold 24px system-ui":"18px system-ui";ctx.textAlign="center";ctx.fillText(country.name,point.x,point.y+34);
+    });
+  });
+  const selected=planets.find(p=>Number(p.id)===Number($('mapCountrySelect').value));
+  if(selected&&!selected.continent_id){ctx.fillStyle="#ffd58a";ctx.font="bold 26px system-ui";ctx.textAlign="center";ctx.fillText("Bu davlat hali qit'aga biriktirilmagan",1024,980)}
+}
+function countryMapCanvasPoint(event){
+  const rect=$('countryMapCanvas').getBoundingClientRect();
+  return {x:(event.clientX-rect.left)/rect.width*2048,y:(event.clientY-rect.top)/rect.height*1024};
+}
+function countryMapStartDrag(event){
+  const country=planets.find(p=>Number(p.id)===Number($('mapCountrySelect').value));
+  if(!country||!country.continent_id){$('countryMapStatus').textContent="Avval davlatga qit'a biriktiring; shundan keyin xaritada sudrash mumkin.";return}
+  const continent=countryMapRegions.find(c=>Number(c.id)===Number(country.continent_id));
+  if(!continent)return;
+  const point=countryMapCanvasPoint(event);
+  if(!countryMapInside(point.x,point.y,continent.points)){$('countryMapStatus').textContent="Nuqtani tanlangan qit'a hududi ichiga joylashtiring.";return}
+  countryMapDraft={id:country.id,x:point.x,y:point.y};countryMapDrag=true;
+  $('countryMapCanvas').classList.add("dragging");$('countryMapCanvas').setPointerCapture(event.pointerId);
+  $('mapX').value=point.x.toFixed(1);$('mapY').value=point.y.toFixed(1);
+  $('countryMapStatus').textContent="Yangi joy tanlandi. Saqlash tugmasini bosing.";drawCountryMap();
+}
+function countryMapMoveDrag(event){
+  if(!countryMapDrag||!countryMapDraft)return;
+  const country=planets.find(p=>Number(p.id)===Number(countryMapDraft.id)),continent=countryMapRegions.find(c=>Number(c.id)===Number(country?.continent_id)),point=countryMapCanvasPoint(event);
+  if(!continent||!countryMapInside(point.x,point.y,continent.points))return;
+  countryMapDraft.x=point.x;countryMapDraft.y=point.y;$('mapX').value=point.x.toFixed(1);$('mapY').value=point.y.toFixed(1);drawCountryMap();
+}
+function countryMapEndDrag(){if(!countryMapDrag)return;countryMapDrag=false;$('countryMapCanvas').classList.remove("dragging");$('countryMapStatus').textContent="Nuqta ko‘chirildi. O‘zgarishni saqlash uchun tugmani bosing."}
 function renderMapCountryOptions(){
   const select=$('mapCountrySelect'),previous=select.value;
   select.innerHTML='<option value="">Davlatni tanlang</option>';
@@ -169,7 +238,7 @@ async function saveCountryMapPosition(reset=false){
       // NULL values restore deterministic automatic placement.
       const response=await fetch(API+'/countries/'+id+'/map-position',{method:'PUT',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({reset:true})});
       const data=await response.json();if(!response.ok)throw new Error(data.error||'Avto joylashuvga qaytarilmadi');
-      country.map_x=null;country.map_y=null;
+      country.map_x=null;country.map_y=null;countryMapDraft=null;
     }else{
       const rawX=$('mapX').value.trim(),rawY=$('mapY').value.trim();
       if(rawX===''||rawY===''){setStatus('X va Y koordinatalarini kiriting yoki avto joylashuvni tanlang.');return}
@@ -177,9 +246,9 @@ async function saveCountryMapPosition(reset=false){
       if(!Number.isFinite(x)||!Number.isFinite(y)||x<0||x>2048||y<0||y>1024){setStatus('X 0–2048, Y 0–1024 oralig‘ida bo‘lishi kerak.');return}
       const response=await fetch(API+'/countries/'+id+'/map-position',{method:'PUT',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({x,y})});
       const data=await response.json();if(!response.ok)throw new Error(data.error||'Koordinata saqlanmadi');
-      country.map_x=data.map_x;country.map_y=data.map_y;
+      country.map_x=data.map_x;country.map_y=data.map_y;countryMapDraft=null;
     }
-    updateCountryMapFields();setStatus(reset?'Davlat avtomatik joylashuvga qaytarildi.':'Davlat xarita koordinatasi saqlandi.');
+    updateCountryMapFields();drawCountryMap();setStatus(reset?'Davlat avtomatik joylashuvga qaytarildi.':'Davlat xarita koordinatasi saqlandi.');
   }catch(error){setStatus(error.message)}
 }
 function renderContinentOptions(){
@@ -206,7 +275,11 @@ $('shapeCanvas').addEventListener('pointerup',()=>drag=-1);
 $('newBtn').onclick=()=>{selected=-1;fields(fresh());$('formTitle').textContent='Yangi kino';renderList();setStatus('Yangi kino ma’lumotlarini kiriting.')};
 $('countryList').addEventListener('change',()=>saveCountryAssignments());
 $('createCountryBtn').onclick=createCountry;
-$('mapCountrySelect').addEventListener('change',updateCountryMapFields);
+$('mapCountrySelect').addEventListener('change',()=>{countryMapDraft=null;updateCountryMapFields();drawCountryMap()});
+$('countryMapCanvas').addEventListener('pointerdown',countryMapStartDrag);
+$('countryMapCanvas').addEventListener('pointermove',countryMapMoveDrag);
+$('countryMapCanvas').addEventListener('pointerup',countryMapEndDrag);
+$('countryMapCanvas').addEventListener('pointercancel',countryMapEndDrag);
 $('saveCountryMapBtn').onclick=()=>saveCountryMapPosition(false);
 $('resetCountryMapBtn').onclick=()=>saveCountryMapPosition(true);
 $('saveBtn').onclick=save;$('clearBtn').onclick=()=>{selected=-1;fields(fresh());$('formTitle').textContent='Yangi kino';renderList();setStatus('Forma tozalandi.')};
