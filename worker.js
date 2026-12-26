@@ -180,6 +180,44 @@ async function ensureUser(request, env) {
   return user;
 }
 
+const BATTLEWORLD_MAP_LAYOUT = [
+  [256,245,190,122],[768,245,190,122],[1280,245,190,122],[1792,245,190,122],
+  [256,760,190,122],[768,760,190,122],[1280,760,190,122],[1792,760,190,122]
+];
+
+function battleworldMapHash(value) {
+  let hash = 2166136261;
+  for (const character of String(value || "")) {
+    hash ^= character.charCodeAt(0);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+function battleworldContinentPolygon(continent, index) {
+  const [cx, cy, rx, ry] = BATTLEWORLD_MAP_LAYOUT[index] || BATTLEWORLD_MAP_LAYOUT[7];
+  const seed = battleworldMapHash(continent.slug || continent.name || index);
+  const phase = (seed % 997) / 997 * Math.PI * 2;
+  const points = [];
+  for (let i = 0; i < 72; i++) {
+    const angle = i / 72 * Math.PI * 2;
+    const wave = 1 + .105 * Math.sin(angle * 3 + phase)
+      + .065 * Math.cos(angle * 5 - phase * .7)
+      + .035 * Math.sin(angle * 9 + phase * 1.4);
+    points.push([cx + Math.cos(angle) * rx * wave, cy + Math.sin(angle) * ry * wave]);
+  }
+  return points;
+}
+
+function battleworldPointInside(x, y, points) {
+  let inside = false;
+  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+    const [xi, yi] = points[i], [xj, yj] = points[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
 async function requireAdmin(request, env) {
   const token = (request.headers.get("Authorization") || "")
     .replace(/^Bearer\s+/i, "");
@@ -509,7 +547,7 @@ export default {
         const countryId = Number(countryMapMatch[1]);
         const body = await request.json();
         if (!Number.isSafeInteger(countryId) || countryId < 1) return json({ error: "Davlat ID noto‘g‘ri." }, 400);
-        const country = await env.DB.prepare("SELECT id FROM planets WHERE id=? AND is_active=1 AND planet_type!='genre'").bind(countryId).first();
+        const country = await env.DB.prepare("SELECT id,continent_id FROM planets WHERE id=? AND is_active=1 AND planet_type!='genre'").bind(countryId).first();
         if (!country) return json({ error: "Davlat topilmadi." }, 404);
         if (body?.reset === true) {
           await env.DB.prepare("UPDATE planets SET map_x=NULL, map_y=NULL, updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(countryId).run();
@@ -518,6 +556,15 @@ export default {
         const x = Number(body?.x), y = Number(body?.y);
         if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || x > 2048 || y < 0 || y > 1024) {
           return json({ error: "Xarita koordinatalari noto‘g‘ri (x: 0–2048, y: 0–1024)." }, 400);
+        }
+        const { results: activeContinents } = await env.DB.prepare(
+          "SELECT id,slug,name FROM continents WHERE is_active=1 ORDER BY sort_order,id LIMIT 8"
+        ).all();
+        const continentIndex = activeContinents.findIndex(item => Number(item.id) === Number(country.continent_id));
+        if (continentIndex < 0) return json({ error: "Davlat avval faol qit'aga biriktirilishi kerak." }, 400);
+        const continentPolygon = battleworldContinentPolygon(activeContinents[continentIndex], continentIndex);
+        if (!battleworldPointInside(x, y, continentPolygon)) {
+          return json({ error: "Koordinata tanlangan qit'a hududidan tashqarida." }, 400);
         }
         await env.DB.prepare("UPDATE planets SET map_x=?, map_y=?, updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(x, y, countryId).run();
         return json({ ok: true, country_id: countryId, map_x: x, map_y: y });
