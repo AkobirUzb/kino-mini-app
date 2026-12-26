@@ -329,7 +329,7 @@ export default {
       }
 
       // SAVE AN ADMIN-EDITED CONTINENT COASTLINE
-      const continentPolygonMatch = url.pathname.match(/^\\/continents\\/(\\d+)\\/map-polygon$/);
+      const continentPolygonMatch = url.pathname.match(/^\/continents\/(\d+)\/map-polygon$/);
       if (continentPolygonMatch && request.method === "PUT") {
         if (!(await requireAdmin(request, env))) return json({ error: "Admin ruxsati kerak." }, 401);
         const continentId = Number(continentPolygonMatch[1]);
