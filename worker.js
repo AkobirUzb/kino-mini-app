@@ -456,6 +456,53 @@ export default {
         return json({ ok: true, country }, 201);
       }
 
+      // REASSIGN A BATTLEWORLD COUNTRY TO A CONTINENT
+      const countryContinentMatch = url.pathname.match(/^\\/countries\\/(\\d+)\\/continent$/);
+      if (countryContinentMatch && request.method === "PUT") {
+        const countryId = Number(countryContinentMatch[1]);
+        const body = await request.json();
+        if (!Number.isSafeInteger(countryId) || countryId < 1) {
+          return json({ error: "Davlat ID noto‘g‘ri." }, 400);
+        }
+        if (!body || typeof body !== "object" || Array.isArray(body) ||
+            !Object.prototype.hasOwnProperty.call(body, "continent_id")) {
+          return json({ error: "continent_id maydoni yuborilishi shart." }, 400);
+        }
+        const continentId = body.continent_id === null || body.continent_id === ""
+          ? null : Number(body.continent_id);
+        if (continentId !== null && (!Number.isSafeInteger(continentId) || continentId < 1)) {
+          return json({ error: "Qit'a ID noto‘g‘ri." }, 400);
+        }
+        if (continentId !== null) {
+          const continent = await env.DB.prepare(
+            "SELECT id FROM continents WHERE id = ? AND is_active = 1"
+          ).bind(continentId).first();
+          if (!continent) return json({ error: "Qit'a topilmadi." }, 404);
+        }
+        const country = await env.DB.prepare(
+          "SELECT id FROM planets WHERE id = ? AND is_active = 1 AND planet_type != 'genre'"
+        ).bind(countryId).first();
+        if (!country) return json({ error: "Davlat topilmadi." }, 404);
+
+        await env.DB.prepare(
+          `UPDATE planets
+             SET continent_id = ?,
+                 map_x = CASE WHEN continent_id IS NOT ? THEN NULL ELSE map_x END,
+                 map_y = CASE WHEN continent_id IS NOT ? THEN NULL ELSE map_y END,
+                 updated_at = CURRENT_TIMESTAMP
+           WHERE id = ?`
+        ).bind(continentId, continentId, continentId, countryId).run();
+
+        const updated = await env.DB.prepare(
+          `SELECT p.id,p.slug,p.name,p.planet_type,p.continent_id,
+                  c.slug AS continent_slug,c.name AS continent_name,p.map_x,p.map_y
+             FROM planets p
+             LEFT JOIN continents c ON c.id = p.continent_id
+            WHERE p.id = ?`
+        ).bind(countryId).first();
+        return json({ ok: true, country: updated });
+      }
+
       // SAVE A COUNTRY'S PERSISTENT MAP ANCHOR
       const countryMapMatch = url.pathname.match(/^\/countries\/(\d+)\/map-position$/);
       if (countryMapMatch && request.method === "PUT") {
