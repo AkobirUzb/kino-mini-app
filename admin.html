@@ -24,9 +24,13 @@
 <div class="row"><div class="field"><label>KATEGORIYA</label><input id="category" placeholder="Marvel"></div><div class="field"><label>YIL</label><input id="year" type="number" placeholder="2026"></div></div>
 <div class="field"><label>POSTER RASM URL</label><input id="imageUrl" type="url" placeholder="https://..."></div>
 <div class="field"><label>QISQA TAVSIF</label><textarea id="description" placeholder="Kino haqida qisqacha..."></textarea></div>
-<div class="section-title">Davlatga joylashtirish</div>
-<div class="field"><label>DAVLAT / HUDUD</label><select id="planetSelect"><option value="">Davlatni tanlang</option></select></div>
-<div class="muted" id="pinStatus" style="font-size:12px;margin:8px 0 12px">Davlatni tanlasangiz, avtomatik saqlanadi. Avval yangi kinoni saqlang.</div>
+<div class="section-title">Battleworld davlatlari</div>
+<div id="countryList" class="field" style="max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:10px"><span class="muted">Davlatlar yuklanmoqda...</span></div>
+<div class="muted" id="pinStatus" style="font-size:12px;margin:8px 0 12px">Bir kino bir nechta davlatga tegishli bo‘lishi mumkin. Avval yangi kinoni saqlang.</div>
+<div class="section-title">Yangi davlat qo‘shish</div>
+<div class="field"><label>DAVLAT NOMI</label><input id="newCountryName" maxlength="80" placeholder="Masalan: Marvel"></div>
+<div class="field"><label>QIT'A</label><select id="newCountryContinent"><option value="">Qit'ani tanlang</option></select></div>
+<div class="row"><button id="createCountryBtn" type="button">＋ Davlat yaratish</button></div>
 <div class="section-title">Banner shakli</div>
 <div class="tabs"><button id="rectTab" class="active">Default</button><button id="customTab">Custom polygon</button></div>
 <div class="tools"><button id="addPoint">＋ Burchak qo‘shish</button><button id="resetShape">To‘rtburchakka qaytarish</button></div>
@@ -50,7 +54,7 @@
 </div></section></div></main>
 <script>
 const $=id=>document.getElementById(id);
-const API='https://kino-shari-admin-api.akobir-orolov2010.workers.dev';let token=sessionStorage.getItem('kinoShariAdminToken')||'';let items=[],planets=[],selected=-1,mode='rectangle',points=[[0,0],[100,0],[100,100],[0,100]],drag=-1;
+const API='https://kino-shari-admin-api.akobir-orolov2010.workers.dev';let token=sessionStorage.getItem('kinoShariAdminToken')||'';let items=[],planets=[],continents=[],selected=-1,mode='rectangle',points=[[0,0],[100,0],[100,100],[0,100]],drag=-1;
 const defaults=[{title:'Terminator',command:'/terminator',category:'Action'},{title:'Fantastic Four',command:'/f4',category:'Marvel'},{title:'Thunderbolts',command:'/thunderbolts',category:'Marvel'},{title:'Transformers',command:'/transformers',category:'Action'},{title:'TV Series',command:'/tvseries',category:'Other'},{title:'Ant-Man',command:'/antman',category:'Marvel'},{title:'Hulk',command:'/hulk',category:'Marvel'},{title:'Ghost Rider',command:'/ghost_rider',category:'Marvel'},{title:'Spider-Man',command:'/spiderman',category:'Marvel'},{title:'TOP Movies',command:'/top',category:'Other'},{title:'Jim Carrey',command:'/jim_carrey',category:'Comedy'},{title:'Mission: Impossible',command:'/mission_impossible',category:'Action'},{title:'Fast & Furious',command:'/forsaj',category:'Action'},{title:'Home Alone',command:'/homealone',category:'Comedy'},{title:'Zamonlar osha',command:'/zamonlarosha',category:'Other'},{title:'Avengers',command:'/qasoskorlar',category:'Marvel'},{title:'Taxi',command:'/taxi',category:'Comedy'},{title:'Thor',command:'/thor',category:'Marvel'},{title:'Captain America',command:'/ca',category:'Marvel'},{title:'Iron Man',command:'/ironman',category:'Marvel'},{title:'Guardians of the Galaxy',command:'/gog',category:'Marvel'},{title:'Dune 3',command:'/dyuna3',category:'Other'},{title:'Avengers 5',command:'/qasoskorlar5',category:'Marvel'}];
 const MAP_W=2048,MAP_H=1024;
 const MAP_REGIONS=[
@@ -97,34 +101,50 @@ $('resetPositionBtn').onclick=async()=>{if(selected<0||!items[selected]?.id){set
 function fresh(){return {title:'',command:'',category:'Other',release_year:'',description:'',poster_url:'',banner_shape:'rectangle',polygon_points:[[0,0],[100,0],[100,100],[0,100]],crop_settings:{zoom:1,x:0,y:0}}}
 function setStatus(s){$('status').textContent=s}
 function renderList(){const selectedMovieId=selected>=0?items[selected]?.id:null;items.sort((a,b)=>String(a.title||'').localeCompare(String(b.title||''),'uz',{sensitivity:'base',numeric:true}));if(selectedMovieId!=null)selected=items.findIndex(m=>String(m.id)===String(selectedMovieId));$('count').textContent='('+items.length+')';$('movieList').innerHTML='';items.forEach((m,i)=>{let b=document.createElement('button');b.className='movie'+(i===selected?' active':'');let im=document.createElement('img');im.className='thumb';if(m.poster_url)im.src=m.poster_url;let t=document.createElement('span');t.textContent=m.title||'(Nomsiz)';b.append(im,t);b.onclick=()=>load(i);$('movieList').append(b)})}
-function renderPlanetOptions(){
-  const select=$('planetSelect'),previous=select.value;
-  select.innerHTML='';
-  const empty=document.createElement('option');empty.value='';empty.textContent='Davlatni tanlang';select.appendChild(empty);
-
-  // Genres stay as separate filters, not Battleworld countries.
-  const countries=planets.filter(planet=>planet.planet_type!=='genre');
+function renderCountryOptions(selectedIds=[]){
+  const host=$('countryList');
+  host.innerHTML='';
+  const countries=planets.filter(p=>p.planet_type!=='genre');
   const groups=new Map();
-  countries.forEach(planet=>{
-    const groupName=planet.continent_name||"Qit'a belgilanmagan";
-    if(!groups.has(groupName))groups.set(groupName,[]);
-    groups.get(groupName).push(planet);
+  countries.forEach(country=>{
+    const label=country.continent_name||"Qit'a belgilanmagan";
+    if(!groups.has(label))groups.set(label,[]);
+    groups.get(label).push(country);
   });
-
-  [...groups.entries()].forEach(([continentName,items])=>{
-    const group=document.createElement('optgroup');
-    group.label=continentName;
-    items.forEach(planet=>{
-      const option=document.createElement('option');
-      option.value=String(planet.id);
-      option.textContent=planet.name+' ('+planet.movie_count+')';
-      group.appendChild(option);
+  if(!countries.length){host.textContent='Hozircha davlatlar yaratilmagan.';return}
+  groups.forEach((list,continentName)=>{
+    const heading=document.createElement('div');
+    heading.textContent=continentName;
+    heading.style.cssText='font-weight:700;margin:8px 0 5px';
+    host.appendChild(heading);
+    list.forEach(country=>{
+      const label=document.createElement('label');
+      label.style.cssText='display:flex;gap:8px;align-items:center;padding:5px 0;font-size:13px';
+      const checkbox=document.createElement('input');
+      checkbox.type='checkbox';checkbox.value=String(country.id);
+      checkbox.dataset.countryId=String(country.id);
+      checkbox.checked=selectedIds.includes(Number(country.id));
+      const text=document.createElement('span');
+      text.textContent=country.name+' ('+(country.movie_count||0)+')';
+      label.append(checkbox,text);host.appendChild(label);
     });
-    select.appendChild(group);
+  });
+}
+function selectedCountryIds(){
+  return [...$('countryList').querySelectorAll('input[type="checkbox"]:checked')]
+    .map(input=>Number(input.value)).filter(Number.isSafeInteger);
+}
+function renderContinentOptions(){
+  const select=$('newCountryContinent'),previous=select.value;
+  select.innerHTML='<option value="">Qit\'ani tanlang</option>';
+  continents.forEach(continent=>{
+    const option=document.createElement('option');
+    option.value=String(continent.id);option.textContent=continent.name;
+    select.appendChild(option);
   });
   select.value=previous;
 }
-function fields(m){updateGlobePointFromMovie();$('title').value=m.title||'';$('command').value=m.command||'';$('category').value=m.category||'Other';$('year').value=m.release_year||'';$('imageUrl').value=m.poster_url||'';$('description').value=m.description||'';$('zoom').value=m.crop_settings?.zoom||1;$('cropX').value=m.crop_settings?.x||0;$('cropY').value=m.crop_settings?.y||0;$('planetSelect').value=m.planet_id?String(m.planet_id):'';$('pinStatus').textContent=m.planet_name?'Tanlangan davlat: '+m.planet_name+'.':'Davlat tanlanmagan.';mode=m.banner_shape||'rectangle';points=JSON.parse(JSON.stringify(m.polygon_points||fresh().polygon_points));setMode(mode);preview()}
+function fields(m){updateGlobePointFromMovie();$('title').value=m.title||'';$('command').value=m.command||'';$('category').value=m.category||'Other';$('year').value=m.release_year||'';$('imageUrl').value=m.poster_url||'';$('description').value=m.description||'';$('zoom').value=m.crop_settings?.zoom||1;$('cropX').value=m.crop_settings?.x||0;$('cropY').value=m.crop_settings?.y||0;const ids=Array.isArray(m.country_ids)?m.country_ids.map(Number):(m.planet_id?[Number(m.planet_id)]:[]);renderCountryOptions(ids);$('pinStatus').textContent=ids.length?'Tanlangan davlatlar: '+planets.filter(p=>ids.includes(Number(p.id))).map(p=>p.name).join(', '):'Davlat tanlanmagan.';mode=m.banner_shape||'rectangle';points=JSON.parse(JSON.stringify(m.polygon_points||fresh().polygon_points));setMode(mode);preview()}
 function load(i){selected=i;fields(items[i]);$('formTitle').textContent='Kinoni tahrirlash';renderList();setStatus('')}
 function read(){return {title:$('title').value.trim(),command:$('command').value.trim(),category:$('category').value.trim()||'Other',release_year:Number($('year').value)||null,description:$('description').value.trim(),poster_url:$('imageUrl').value.trim(),banner_shape:mode,polygon_points:mode==='rectangle'?[[0,0],[100,0],[100,100],[0,100]]:points,crop_settings:{zoom:Number($('zoom').value),x:Number($('cropX').value),y:Number($('cropY').value)}}}
 async function save(){let m=read();if(!m.title||!m.command){setStatus('Kino nomi va bot buyrug‘i shart.');return}if(!m.command.startsWith('/')){setStatus('Bot buyrug‘i / bilan boshlanishi kerak.');return}if(!token){setStatus('Avval Admin login tugmasi orqali kiring.');return}try{let response=await fetch(API+(selected<0?'/movies':'/movies/'+items[selected].id),{method:selected<0?'POST':'PUT',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify(m)});let data=await response.json();if(!response.ok)throw new Error(data.error||'Saqlashda xato');const savedId=Number(data.id);await loadMovies();let i=items.findIndex(x=>x.id===savedId);if(i>=0)load(i);setStatus('D1 bazaga muvaffaqiyatli saqlandi.')}catch(e){setStatus(e.message)}}
@@ -136,7 +156,8 @@ $('shapeCanvas').addEventListener('pointerdown',e=>{if(mode!=='custom')return;le
 $('shapeCanvas').addEventListener('pointermove',e=>{if(drag<0)return;let p=pointer(e);points[drag]=[Math.max(0,Math.min(100,p[0])),Math.max(0,Math.min(100,p[1]))];preview()});
 $('shapeCanvas').addEventListener('pointerup',()=>drag=-1);
 $('newBtn').onclick=()=>{selected=-1;fields(fresh());$('formTitle').textContent='Yangi kino';renderList();setStatus('Yangi kino ma’lumotlarini kiriting.')};
-$('planetSelect').addEventListener('change',()=>{const value=$('planetSelect').value;if(selected<0){setStatus('Avval kinoni saqlang, keyin davlatni tanlang.');return}if(value)assignPlanet(Number(value));else if(items[selected]?.planet_id)assignPlanet(null)});
+$('countryList').addEventListener('change',()=>saveCountryAssignments());
+$('createCountryBtn').onclick=createCountry;
 $('saveBtn').onclick=save;$('clearBtn').onclick=()=>{selected=-1;fields(fresh());$('formTitle').textContent='Yangi kino';renderList();setStatus('Forma tozalandi.')};
 $('deleteBtn').onclick=async()=>{if(selected<0)return;if(!token){setStatus('Avval Admin login qiling.');return}if(!confirm('Bu kinoni D1 bazadan o‘chirasizmi?'))return;try{let r=await fetch(API+'/movies/'+items[selected].id,{method:'DELETE',headers:{Authorization:'Bearer '+token}}),d=await r.json();if(!r.ok)throw new Error(d.error||'O‘chirishda xato');selected=-1;fields(fresh());$('formTitle').textContent='Yangi kino';await loadMovies();setStatus('Kino D1 bazadan o‘chirildi.')}catch(e){setStatus(e.message)}};
 $('rectTab').onclick=()=>setMode('rectangle');$('customTab').onclick=()=>setMode('custom');
@@ -150,35 +171,49 @@ async function loadMovies(){
     let r=await fetch(API+'/movies'),d=await r.json();
     if(!r.ok)throw new Error(d.error||'API xatosi');
     items=(d.movies||[]).map(m=>({...fresh(),...m,polygon_points:Array.isArray(m.polygon_points)?m.polygon_points:JSON.parse(m.polygon_points||'[]'),crop_settings:typeof m.crop_settings==='object'?m.crop_settings:JSON.parse(m.crop_settings||'{}')}));
-    try{const pr=await fetch(API+'/planets'),pd=await pr.json();if(pr.ok)planets=Array.isArray(pd.planets)?pd.planets:[]}catch(e){planets=[]}
-    // Older deployed /movies responses omit planet fields; recover them from /planets.movie_ids.
-    const territoryByMovie=new Map();
-    planets.forEach(planet=>{
-      (Array.isArray(planet.movie_ids)?planet.movie_ids:[]).forEach(id=>territoryByMovie.set(String(id),planet));
-    });
+    try{
+      const [pr,cr]=await Promise.all([fetch(API+'/planets'),fetch(API+'/continents')]);
+      const [pd,cd]=await Promise.all([pr.json(),cr.json()]);
+      if(pr.ok)planets=Array.isArray(pd.planets)?pd.planets:[];
+      if(cr.ok)continents=Array.isArray(cd.continents)?cd.continents:[];
+    }catch(e){planets=[];continents=[]}
     items=items.map(movie=>{
-      if(movie.planet_id&&movie.planet_slug&&movie.planet_name)return movie;
-      const planet=territoryByMovie.get(String(movie.id));
-      return planet?{...movie,planet_id:planet.id,planet_slug:planet.slug,planet_name:planet.name}:movie;
+      const ids=Array.isArray(movie.country_ids)?movie.country_ids.map(Number).filter(Number.isSafeInteger):
+        (movie.planet_id?[Number(movie.planet_id)]:[]);
+      return {...movie,country_ids:ids};
     });
     items.sort((a,b)=>String(a.title||'').localeCompare(String(b.title||''),'uz',{sensitivity:'base',numeric:true}));
     selected=selectedMovieId==null?-1:items.findIndex(movie=>String(movie.id)===String(selectedMovieId));
-    renderPlanetOptions();renderList();if(selected>=0)updateGlobePointFromMovie();
+    renderCountryOptions(selected>=0?(items[selected].country_ids||[]):[]);renderContinentOptions();renderList();if(selected>=0)updateGlobePointFromMovie();
     if(selected<0&&selectedMovieId!=null){fields(fresh())}else if(selected>=0){fields(items[selected])}
     $('connectionNotice').innerHTML='<b>Ulanish:</b> D1 bazadan '+items.length+' ta kino va '+planets.length+' ta davlat yuklandi. '+(token?'Admin sessiyasi mavjud.':'Saqlash uchun admin login kerak.');
   }catch(e){$('connectionNotice').textContent='API bilan bog‘lanishda xato: '+e.message}
 }
-async function assignPlanet(planetId){
-  if(selected<0){setStatus('Avval kinoni saqlang va ro‘yxatdan tanlang.');return}
+async function saveCountryAssignments(){
+  if(selected<0){setStatus('Avval kinoni saqlang, keyin davlat tanlang.');return}
   if(!token){setStatus('Avval Admin login qiling.');return}
+  const movieId=items[selected].id,ids=selectedCountryIds();
   try{
-    const movieId=items[selected].id;
-    const response=await fetch(API+'/movies/'+movieId+'/planet',{method:'PUT',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({planet_id:planetId})});
-    const data=await response.json();if(!response.ok)throw new Error(data.error||'Davlatga biriktirishda xato');
+    const response=await fetch(API+'/movies/'+movieId+'/countries',{method:'PUT',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({country_ids:ids})});
+    const data=await response.json();if(!response.ok)throw new Error(data.error||'Davlatlarni biriktirishda xato');
+    items[selected].country_ids=ids;
+    $('pinStatus').textContent=ids.length?'Tanlangan davlatlar: '+data.countries.map(c=>c.name).join(', '):'Davlat tanlanmagan.';
+    setStatus('Davlatlar ro‘yxati saqlandi.');
     await loadMovies();
     const index=items.findIndex(movie=>movie.id===movieId);if(index>=0)load(index);
-    $('pinStatus').textContent=data.pinned?'Tanlangan davlat: '+data.planet_name+'.':'Davlat tanlovi olib tashlandi.';
-    setStatus('Davlatga joylashtirish saqlandi.');
+  }catch(e){setStatus(e.message);renderCountryOptions(items[selected]?.country_ids||[])}
+}
+async function createCountry(){
+  const name=$('newCountryName').value.trim(),continentId=Number($('newCountryContinent').value);
+  if(!name||!continentId){setStatus('Davlat nomi va qit‘ani tanlang.');return}
+  if(!token){setStatus('Avval Admin login qiling.');return}
+  try{
+    const response=await fetch(API+'/countries',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({name,continent_id:continentId})});
+    const data=await response.json();if(!response.ok)throw new Error(data.error||'Davlat yaratilmadi');
+    $('newCountryName').value='';
+    await loadMovies();
+    if(selected>=0)renderCountryOptions(items[selected]?.country_ids||[]);
+    setStatus('Yangi davlat yaratildi: '+data.country.name);
   }catch(e){setStatus(e.message)}
 }
  $('loginBtn').onclick=async()=>{let password=prompt('Admin parolini kiriting:');if(password===null)return;try{let r=await fetch(API+'/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password})}),d=await r.json();if(!r.ok)throw new Error(d.error||'Login xatosi');token=d.token;sessionStorage.setItem('kinoShariAdminToken',token);$('connectionNotice').innerHTML='<b>Admin:</b> tizimga muvaffaqiyatli kirdingiz. D1 bazaga saqlash mumkin.';setStatus('Admin login muvaffaqiyatli.')}catch(e){setStatus(e.message);alert(e.message)}};items=[];renderList();fields(fresh());loadMovies();window.addEventListener('resize',draw);
