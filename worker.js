@@ -589,13 +589,13 @@ export default {
           return json({ error: "Xarita koordinatalari noto‘g‘ri (x: 0–2048, y: 0–1024)." }, 400);
         }
         const { results: activeContinents } = await env.DB.prepare(
-          "SELECT id,slug,name FROM continents WHERE is_active=1 ORDER BY sort_order,id LIMIT 8"
+          "SELECT id,slug,name,map_polygon FROM continents WHERE is_active=1 ORDER BY sort_order,id LIMIT 8"
         ).all();
         const continentIndex = activeContinents.findIndex(item => Number(item.id) === Number(country.continent_id));
         if (continentIndex < 0) return json({ error: "Davlat avval faol qit'aga biriktirilishi kerak." }, 400);
         const selectedContinent = activeContinents[continentIndex];
         let continentPolygon = battleworldContinentPolygon(selectedContinent, continentIndex);
-        if (selectedContinent.map_polygon) { try { const saved=JSON.parse(selectedContinent.map_polygon); if(Array.isArray(saved)&&saved.length>=3&&saved.length<=200) continentPolygon=saved; } catch {} }
+        if (selectedContinent.map_polygon) { try { const saved=JSON.parse(selectedContinent.map_polygon); if(Array.isArray(saved)&&saved.length>=3&&saved.length<=200&&saved.every(p=>Array.isArray(p)&&p.length===2&&Number.isFinite(Number(p[0]))&&Number.isFinite(Number(p[1]))&&Number(p[0])>=0&&Number(p[0])<=2048&&Number(p[1])>=0&&Number(p[1])<=1024)) continentPolygon=saved; } catch {} }
         if (!battleworldPointInside(x, y, continentPolygon)) {
           return json({ error: "Koordinata tanlangan qit'a hududidan tashqarida." }, 400);
         }
