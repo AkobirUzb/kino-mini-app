@@ -881,6 +881,36 @@ watchButton.addEventListener("click",async event=>{
     else window.location.href=target;
     return;
   }
+  if(selectedMesh.command==="/spiderman"){
+    const choices=[
+      ["Tobey Maguire — Spider-Man 1","https://t.me/c/5944608281/290/313"],
+      ["Tobey Maguire — Spider-Man 2","https://t.me/c/5944608281/290/314"],
+      ["Tobey Maguire — Spider-Man 3","https://t.me/c/5944608281/290/315"],
+      ["The Amazing Spider-Man 1","https://t.me/c/5944608281/290/316"],
+      ["The Amazing Spider-Man 2","https://t.me/c/5944608281/290/317"],
+      ["Madam Web","https://t.me/c/5944608281/290/318"],
+      ["Spider-Man Noir — Season 1","https://t.me/c/5944608281/290/319"],
+      ["Spider-Man: Homecoming","https://t.me/c/5944608281/290/327"],
+      ["Spider-Man: Far From Home","https://t.me/c/5944608281/290/328"],
+      ["Spider-Man: No Way Home","https://t.me/c/5944608281/290/329"],
+      ["Into the Spider-Verse","https://t.me/c/5944608281/290/330"],
+      ["Across the Spider-Verse","https://t.me/c/5944608281/290/331"],
+      ["Spider-Man: Brand New Day","https://t.me/c/5944608281/290/332"]
+    ];
+    const menu=choices.map((item,i)=>(i+1)+" — "+item[0]).join("\n");
+    const answer=window.prompt("Qaysi Spider-Man filmi/seriali?\n\n"+menu,"1");
+    if(answer===null)return;
+    const index=Number(answer)-1;
+    if(!Number.isInteger(index)||index<0||index>=choices.length){
+      alert("1 dan 13 gacha raqam kiriting.");
+      return;
+    }
+    const target=choices[index][1];
+    const tg=window.Telegram?.WebApp;
+    if(tg?.openTelegramLink)tg.openTelegramLink(target);
+    else window.location.href=target;
+    return;
+  }
   const groupLink=telegramMovieLinks[selectedMesh.title];
   if(groupLink){
     const tg=window.Telegram?.WebApp;
