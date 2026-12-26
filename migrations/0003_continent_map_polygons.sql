@@ -1,0 +1,1 @@
+ALTER TABLE continents ADD COLUMN map_polygon TEXT;
