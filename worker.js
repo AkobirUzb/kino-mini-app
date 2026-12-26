@@ -370,6 +370,9 @@ export default {
 
         const movies = results.map(movie => ({
           ...movie,
+          country_ids: movie.country_ids
+            ? movie.country_ids.split(",").map(Number).filter(Number.isInteger)
+            : [],
           polygon_points: JSON.parse(movie.polygon_points || "[]"),
           crop_settings: JSON.parse(movie.crop_settings || "{}"),
           globe_position: (() => { try { return JSON.parse(movie.globe_position || "{}"); } catch { return {}; } })()
