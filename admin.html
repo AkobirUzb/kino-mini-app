@@ -224,6 +224,7 @@ function renderMapCountryOptions(){
   select.value=previous;
   if(!select.value&&select.options.length>1)select.selectedIndex=1;
   updateCountryMapFields();
+  drawCountryMap();
 }
 function updateCountryMapFields(){
   const country=planets.find(p=>String(p.id)===$('mapCountrySelect').value);
