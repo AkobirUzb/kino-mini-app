@@ -104,7 +104,7 @@ function makeCountrySite(continent,index,country,existingSites=[]){
   const inside=site=>isPointInBattleworldRegion(site.x,site.y,{points:continent.points});
   if(hasSaved&&inside(point))return point;
   const nearestGap=site=>existingSites.length?Math.min(...existingSites.map(other=>Math.hypot(site.x-other.x,site.y-other.y))):Infinity;
-  if(!hasSaved&&inside(point)&&nearestGap(point)>=115)return point;
+  if(!hasSaved&&inside(point)&&nearestGap(point)>=170)return point;
   const polygon=continent.points;
   const minX=Math.max(0,Math.floor(Math.min(...polygon.map(p=>p[0])))),maxX=Math.min(BATTLEWORLD_MAP_SIZE.width,Math.ceil(Math.max(...polygon.map(p=>p[0]))));
   const minY=Math.max(0,Math.floor(Math.min(...polygon.map(p=>p[1])))),maxY=Math.min(BATTLEWORLD_MAP_SIZE.height,Math.ceil(Math.max(...polygon.map(p=>p[1]))));
@@ -112,7 +112,7 @@ function makeCountrySite(continent,index,country,existingSites=[]){
   for(let y=minY+9;y<=maxY;y+=18)for(let x=minX+9;x<=maxX;x+=18){
     const candidate={x,y};if(!inside(candidate))continue;
     const gap=nearestGap(candidate),distance=Math.hypot(x-point.x,y-point.y);
-    const crowdPenalty=Number.isFinite(gap)?Math.max(0,125-gap)*3.2:0;
+    const crowdPenalty=Number.isFinite(gap)?Math.max(0,180-gap)*4.5:0;
     const score=distance+crowdPenalty;
     if(score<bestScore){best=candidate;bestScore=score}
   }
