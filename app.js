@@ -443,6 +443,58 @@ function addDistantSystems(){
 
 function addOuterUniverse(){
   const universe=new THREE.Group();
+
+  // Koinotning eng uzoq masshtabi: kamera qaysi tomonga qarashidan qat'i nazar,
+  // uzoq masofadagi yulduzlar fonini saqlab turadigan sferik yulduz qatlami.
+  const farPositions=[],farColors=[];
+  const farPalette=[0x9dbfff,0xe5efff,0xffd9b0,0xc9a8ff,0x9de5df];
+  for(let i=0;i<24000;i++){
+    const radius=THREE.MathUtils.randFloat(220000,440000);
+    const vertical=THREE.MathUtils.randFloatSpread(2);
+    const azimuth=Math.random()*Math.PI*2;
+    const horizontal=Math.sqrt(Math.max(0,1-vertical*vertical));
+    farPositions.push(
+      radius*horizontal*Math.cos(azimuth),
+      radius*vertical,
+      radius*horizontal*Math.sin(azimuth)
+    );
+    const tint=new THREE.Color(farPalette[Math.floor(Math.random()*farPalette.length)]);
+    tint.multiplyScalar(THREE.MathUtils.randFloat(.48,1.05));
+    farColors.push(tint.r,tint.g,tint.b);
+  }
+  const farGeometry=new THREE.BufferGeometry();
+  farGeometry.setAttribute("position",new THREE.Float32BufferAttribute(farPositions,3));
+  farGeometry.setAttribute("color",new THREE.Float32BufferAttribute(farColors,3));
+  const farStars=new THREE.Points(farGeometry,new THREE.PointsMaterial({
+    size:1.25, sizeAttenuation:false, vertexColors:true,
+    transparent:true, opacity:.88, depthWrite:false
+  }));
+  farStars.frustumCulled=false;
+  universe.add(farStars);
+
+  // Katta masofadagi xira galaktik tumanliklar: bo‘sh qora fonni tabiiy to‘ldiradi.
+  const farNebulaColors=[0x526fca,0x754caa,0x347f9b,0x9b547f,0x527f9b,0x8a704f];
+  for(let i=0;i<42;i++){
+    const vertical=THREE.MathUtils.randFloatSpread(1.8);
+    const azimuth=Math.random()*Math.PI*2;
+    const radius=THREE.MathUtils.randFloat(245000,390000);
+    const horizontal=Math.sqrt(Math.max(0,1-vertical*vertical));
+    const cloud=new THREE.Sprite(new THREE.SpriteMaterial({
+      map:makeGlowTexture("rgba(255,255,255,.48)","rgba(255,255,255,0)"),
+      color:farNebulaColors[i%farNebulaColors.length],
+      transparent:true,opacity:THREE.MathUtils.randFloat(.055,.12),
+      blending:THREE.AdditiveBlending,depthWrite:false
+    }));
+    cloud.position.set(
+      radius*horizontal*Math.cos(azimuth),
+      radius*vertical,
+      radius*horizontal*Math.sin(azimuth)
+    );
+    const span=THREE.MathUtils.randFloat(14000,36000);
+    cloud.scale.set(span*1.7,span,1);
+    universe.add(cloud);
+  }
+
   const galaxySpecs=[
     [-78000,72000,185000,0x9b79ff,15000,3],[78000,62000,172000,0x5daeff,18000,4],
     [-72000,-82000,205000,0xff8fc8,12500,3],[72000,-92000,198000,0x67e3d4,16500,4],
