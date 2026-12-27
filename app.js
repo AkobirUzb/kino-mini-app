@@ -675,6 +675,61 @@ function addCosmicBackdrop(){
   const outerUniverse=addOuterUniverse();
   cosmicBackdrop={system,orbiters,belt,asteroids,meteorItems,blackHole,disk,innerDisk,ship,lowerNebula,deepSpace,distantSystems,outerUniverse};
 }
+
+function createBattleworldAtmosphere(){
+  const uniforms={
+    uTime:{value:0},
+    uLightDirection:{value:new THREE.Vector3(-5,7,9).normalize()}
+  };
+  const material=new THREE.ShaderMaterial({
+    uniforms,
+    vertexShader:`
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPosition;
+      void main(){
+        vec4 worldPosition=modelMatrix*vec4(position,1.0);
+        vWorldPosition=worldPosition.xyz;
+        vWorldNormal=normalize(mat3(modelMatrix)*normal);
+        gl_Position=projectionMatrix*viewMatrix*worldPosition;
+      }
+    `,
+    fragmentShader:`
+      uniform vec3 uLightDirection;
+      uniform float uTime;
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPosition;
+      void main(){
+        vec3 normalDir=normalize(vWorldNormal);
+        vec3 viewDir=normalize(cameraPosition-vWorldPosition);
+        float facing=max(dot(normalDir,viewDir),0.0);
+        float fresnel=pow(clamp(1.0-facing,0.0,1.0),3.0);
+        float sunlight=max(dot(normalDir,normalize(uLightDirection)),0.0);
+        float dayScatter=smoothstep(-0.12,0.72,sunlight);
+        vec3 deepBlue=vec3(0.018,0.075,0.22);
+        vec3 ionBlue=vec3(0.055,0.30,0.68);
+        vec3 cyanEdge=vec3(0.20,0.62,0.92);
+        vec3 atmosphereColor=mix(deepBlue,ionBlue,dayScatter);
+        atmosphereColor=mix(atmosphereColor,cyanEdge,smoothstep(0.52,0.98,fresnel)*0.42);
+        float nightRim=(1.0-dayScatter)*0.10;
+        float alpha=fresnel*(0.15+0.24*dayScatter)+fresnel*nightRim;
+        float subtleMotion=0.992+0.008*sin(uTime*0.18+vWorldPosition.y*0.07);
+        gl_FragColor=vec4(atmosphereColor*subtleMotion,alpha);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
+    transparent:true,
+    blending:THREE.AdditiveBlending,
+    side:THREE.FrontSide,
+    depthTest:true,
+    depthWrite:false
+  });
+  const atmosphere=new THREE.Mesh(new THREE.SphereGeometry(10.055,96,64),material);
+  atmosphere.name="movie-battleworld-atmosphere";
+  atmosphere.renderOrder=2;
+  return atmosphere;
+}
+
 function init3D(){
   scene=new THREE.Scene();scene.background=new THREE.Color("#101a35");
   camera=new THREE.PerspectiveCamera(innerWidth<700?60:42,innerWidth/innerHeight,.1,600000);if(innerWidth<700)targetZoom=26.4;camera.position.set(0,0,targetZoom);
@@ -687,6 +742,7 @@ function init3D(){
   const lodTextures={continents:makeBattleworldTexture("continents"),countries:makeBattleworldTexture("countries"),detail:makeBattleworldTexture("detail")};
   const sphere=new THREE.Mesh(new THREE.SphereGeometry(9.8,96,64),new THREE.MeshStandardMaterial({map:lodTextures.countries,color:0xffffff,roughness:.86,metalness:.08}));
   globe.userData.lodTextures=lodTextures;globe.userData.surface=sphere;globe.add(sphere);
+  const atmosphere=createBattleworldAtmosphere();globe.add(atmosphere);globe.userData.atmosphere=atmosphere;
   const wire=new THREE.Mesh(new THREE.SphereGeometry(9.86,48,32),new THREE.MeshBasicMaterial({color:0x8eb4d5,wireframe:true,transparent:true,opacity:.09}));globe.add(wire);
   makeStars();
   addCosmicBackdrop();
@@ -812,6 +868,7 @@ function animate(){
   starField.children.forEach(layer=>{const t=cosmicClock.getElapsedTime()*layer.userData.twinkleSpeed+layer.userData.twinklePhase;layer.material.opacity=layer.userData.baseOpacity*(.82+.18*Math.sin(t));});
   if(moonOrbit&&cosmicClock){const t=cosmicClock.getElapsedTime();moonOrbit.rotation.y=t*.055;moonOrbit.rotation.x=.38+Math.sin(t*.12)*.035;}
   if(cosmicBackdrop&&cosmicClock){const t=cosmicClock.getElapsedTime();cosmicBackdrop.orbiters.forEach((item,i)=>{item.orbit.rotation.y=t*item.speed+item.phase;item.planet.rotation.y=t*(.08+i*.006)});cosmicBackdrop.belt.rotation.y=t*.012;cosmicBackdrop.asteroids.rotation.y=t*.012;cosmicBackdrop.disk.rotation.z=t*.11;cosmicBackdrop.innerDisk.rotation.z=-t*.16;cosmicBackdrop.outerUniverse.blackHole.disk.rotation.z=t*.08;cosmicBackdrop.outerUniverse.blackHole.inner.rotation.z=-t*.12;cosmicBackdrop.outerUniverse.whiteHole.disk.rotation.z=-t*.07;cosmicBackdrop.outerUniverse.whiteHole.inner.rotation.z=t*.1;cosmicBackdrop.outerUniverse.whiteHole.outer.rotation.z=-t*.035;cosmicBackdrop.ship.position.y=21+Math.sin(t*.22)*.45;cosmicBackdrop.ship.rotation.y=.35+Math.sin(t*.12)*.025;cosmicBackdrop.lowerNebula.rotation.y=Math.sin(t*.025)*.025;cosmicBackdrop.meteorItems.forEach((m,i)=>{const q=(t*m.speed+m.phase)%1;m.group.position.set(20-q*44,12-q*24,-42-q*5);m.group.rotation.z=-.48;m.group.visible=q<.82;});}
+  const atmosphereUniforms=globe?.userData?.atmosphere?.material?.uniforms;if(atmosphereUniforms?.uTime)atmosphereUniforms.uTime.value=cosmicClock?.getElapsedTime?.()||0;
   renderer.render(scene,camera);
 }
 function openMovie(movie){
@@ -935,7 +992,7 @@ watchButton.addEventListener("click",async event=>{
       ["Tobey Maguire — Spider-Man 3","https://t.me/c/5944608281/290/315"],
       ["The Amazing Spider-Man 1","https://t.me/c/5944608281/290/316"],
       ["The Amazing Spider-Man 2","https://t.me/c/5944608281/290/317"],
-      ["Madam Web","https://t.me/c/5944608281/290/318"],
+      ["Spider-Woman","https://t.me/c/5944608281/290/318"],
       ["Spider-Man Noir — Season 1","https://t.me/c/5944608281/290/319"],
       ["Spider-Man: Homecoming","https://t.me/c/5944608281/290/327"],
       ["Spider-Man: Far From Home","https://t.me/c/5944608281/290/328"],
