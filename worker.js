@@ -237,10 +237,23 @@ async function requireAdmin(request, env) {
 
 export default {
   async fetch(request, env) {
+    const origin = request.headers.get("Origin") || "";
+    const allowedOrigins = new Set([
+      "https://akobiruzb.github.io",
+      "https://raw.githack.com"
+    ]);
+    const responseCorsHeaders = {
+      ...corsHeaders,
+      "Access-Control-Allow-Origin": allowedOrigins.has(origin) ? origin : "null"
+    };
+    const json = (data, status = 200) => new Response(JSON.stringify(data), {
+      status,
+      headers: { ...responseCorsHeaders, "Content-Type": "application/json; charset=utf-8" }
+    });
     if (request.method === "OPTIONS") {
       return new Response(null, {
         status: 204,
-        headers: corsHeaders
+        headers: responseCorsHeaders
       });
     }
 
@@ -430,6 +443,9 @@ export default {
              (SELECT p.slug FROM movie_planets mp JOIN planets p ON p.id = mp.planet_id
               WHERE mp.movie_id = movies.id AND mp.relation_type = 'primary' AND p.is_active = 1
               ORDER BY p.sort_order, p.id LIMIT 1) AS planet_slug,
+             (SELECT p.name FROM movie_planets mp JOIN planets p ON p.id = mp.planet_id
+              WHERE mp.movie_id = movies.id AND mp.relation_type = 'primary' AND p.is_active = 1
+              ORDER BY p.sort_order, p.id LIMIT 1) AS planet_name,
              (SELECT p.name FROM movie_planets mp JOIN planets p ON p.id = mp.planet_id
               WHERE mp.movie_id = movies.id AND mp.relation_type = 'primary' AND p.is_active = 1
               ORDER BY p.sort_order, p.id LIMIT 1) AS planet_name,
