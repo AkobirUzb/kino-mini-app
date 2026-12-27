@@ -992,13 +992,9 @@ watchButton.addEventListener("click",async event=>{
       ["Tobey Maguire — Spider-Man 3","https://t.me/c/5944608281/290/315"],
       ["The Amazing Spider-Man 1","https://t.me/c/5944608281/290/316"],
       ["The Amazing Spider-Man 2","https://t.me/c/5944608281/290/317"],
-      ["Spider-Woman","https://t.me/c/5944608281/290/318"],
-      ["Spider-Man Noir — Season 1","https://t.me/c/5944608281/290/319"],
       ["Spider-Man: Homecoming","https://t.me/c/5944608281/290/327"],
       ["Spider-Man: Far From Home","https://t.me/c/5944608281/290/328"],
       ["Spider-Man: No Way Home","https://t.me/c/5944608281/290/329"],
-      ["Into the Spider-Verse","https://t.me/c/5944608281/290/330"],
-      ["Across the Spider-Verse","https://t.me/c/5944608281/290/331"],
       ["Spider-Man: Brand New Day","https://t.me/c/5944608281/290/332"]
     ];
     const menu=choices.map((item,i)=>(i+1)+" — "+item[0]).join("\n");
