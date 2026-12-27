@@ -96,13 +96,27 @@ function drawSmoothPolygon(ctx,points){
   for(let i=0;i<points.length;i++){const p=points[i],m=mid(p,points[(i+1)%points.length]);ctx.quadraticCurveTo(p[0],p[1],m[0],m[1])}
   ctx.closePath();
 }
-function makeCountrySite(continent,index,country){
+function makeCountrySite(continent,index,country,existingSites=[]){
   const [cx,cy,rx,ry]=continent.layout,angle=index*2.399963229728653+(stableHash(country.slug)%1000)/1000*.22;
   const radius=.29+((stableHash(country.slug)>>8)%18)/100;
-  let point={x:cx+Math.cos(angle)*rx*radius,y:cy+Math.sin(angle)*ry*radius};
-  if(country.map_x!==null&&country.map_x!==undefined&&country.map_y!==null&&country.map_y!==undefined&&Number.isFinite(Number(country.map_x))&&Number.isFinite(Number(country.map_y)))point={x:Number(country.map_x),y:Number(country.map_y)};
-  if(!isPointInBattleworldRegion(point.x,point.y,{points:continent.points}))point={x:cx,y:cy};
-  return point;
+  const hasSaved=country.map_x!==null&&country.map_x!==undefined&&country.map_y!==null&&country.map_y!==undefined&&Number.isFinite(Number(country.map_x))&&Number.isFinite(Number(country.map_y));
+  let point=hasSaved?{x:Number(country.map_x),y:Number(country.map_y)}:{x:cx+Math.cos(angle)*rx*radius,y:cy+Math.sin(angle)*ry*radius};
+  const inside=site=>isPointInBattleworldRegion(site.x,site.y,{points:continent.points});
+  if(hasSaved&&inside(point))return point;
+  const nearestGap=site=>existingSites.length?Math.min(...existingSites.map(other=>Math.hypot(site.x-other.x,site.y-other.y))):Infinity;
+  if(!hasSaved&&inside(point)&&nearestGap(point)>=115)return point;
+  const polygon=continent.points;
+  const minX=Math.max(0,Math.floor(Math.min(...polygon.map(p=>p[0])))),maxX=Math.min(BATTLEWORLD_MAP_SIZE.width,Math.ceil(Math.max(...polygon.map(p=>p[0]))));
+  const minY=Math.max(0,Math.floor(Math.min(...polygon.map(p=>p[1])))),maxY=Math.min(BATTLEWORLD_MAP_SIZE.height,Math.ceil(Math.max(...polygon.map(p=>p[1]))));
+  let best=null,bestScore=Infinity;
+  for(let y=minY+9;y<=maxY;y+=18)for(let x=minX+9;x<=maxX;x+=18){
+    const candidate={x,y};if(!inside(candidate))continue;
+    const gap=nearestGap(candidate),distance=Math.hypot(x-point.x,y-point.y);
+    const crowdPenalty=Number.isFinite(gap)?Math.max(0,125-gap)*3.2:0;
+    const score=distance+crowdPenalty;
+    if(score<bestScore){best=candidate;bestScore=score}
+  }
+  return best||point;
 }
 function clipVoronoiCell(polygon,site,otherSites){
   let output=polygon.map(([x,y])=>({x,y}));
@@ -129,7 +143,7 @@ function buildBattleworldRegions(){
   BATTLEWORLD_CONTINENT_REGIONS.forEach((continent,index)=>{
     const countries=battleworldCountries.filter(country=>Number(country.continent_id)===Number(continent.id)&&country.planet_type!=="genre").sort((a,b)=>(Number(a.sort_order)||0)-(Number(b.sort_order)||0)||Number(a.id)-Number(b.id));
     if(!countries.length)return;
-    const sites=countries.map((country,i)=>makeCountrySite(continent,i,country));
+    const sites=[];countries.forEach((country,i)=>sites.push(makeCountrySite(continent,i,country,sites)));
     countries.forEach((country,i)=>{
       const points=clipVoronoiCell(continent.points,sites[i],sites);if(points.length<3)return;
       const tint=palette[(index+i)%palette.length];
