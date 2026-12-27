@@ -446,9 +446,6 @@ export default {
              (SELECT p.name FROM movie_planets mp JOIN planets p ON p.id = mp.planet_id
               WHERE mp.movie_id = movies.id AND mp.relation_type = 'primary' AND p.is_active = 1
               ORDER BY p.sort_order, p.id LIMIT 1) AS planet_name,
-             (SELECT p.name FROM movie_planets mp JOIN planets p ON p.id = mp.planet_id
-              WHERE mp.movie_id = movies.id AND mp.relation_type = 'primary' AND p.is_active = 1
-              ORDER BY p.sort_order, p.id LIMIT 1) AS planet_name,
              (SELECT group_concat(mp.planet_id, ',') FROM movie_planets mp JOIN planets p ON p.id = mp.planet_id
               WHERE mp.movie_id = movies.id AND p.is_active = 1 AND p.planet_type != 'genre') AS country_ids
            FROM movies
