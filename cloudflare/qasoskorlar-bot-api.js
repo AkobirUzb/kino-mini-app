@@ -37,7 +37,7 @@ async function verifyTelegramInitData(initData, token) {
     const user = JSON.parse(params.get("user") || "null");
     const validId =
       (typeof user?.id === "number" && Number.isSafeInteger(user.id) && user.id > 0) ||
-      (typeof user?.id === "string" && /^\\d{1,16}$/.test(user.id) &&
+      (typeof user?.id === "string" && /^\d{1,16}$/.test(user.id) &&
         Number.isSafeInteger(Number(user.id)) && Number(user.id) > 0);
     if (!user || typeof user !== "object" || Array.isArray(user) || !validId) return null;
     for (const [field, maxLength] of [
