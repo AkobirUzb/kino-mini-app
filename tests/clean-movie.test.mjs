@@ -135,3 +135,89 @@ await assert.rejects(
 );
 console.log("Telegram initData tests: 8 passed, 0 failed");
 
+
+
+// Bot Worker Telegram initData validation tests.
+const botSource = fs.readFileSync(
+  new URL("../cloudflare/qasoskorlar-bot-api.js", import.meta.url), "utf8"
+);
+const botStart = botSource.indexOf("function hex(bytes) {");
+const botEnd = botSource.indexOf("\nexport default", botStart);
+assert.ok(botStart >= 0 && botEnd > botStart, "bot Telegram auth function boundaries must exist");
+const botContext = { crypto: webcrypto, TextEncoder, URLSearchParams, Date };
+vm.runInNewContext(
+  botSource.slice(botStart, botEnd) +
+    "\nglobalThis.verifyTelegramInitData = verifyTelegramInitData;",
+  botContext
+);
+const botToken = "bot-worker-unit-test-token";
+async function makeBotInitData(userRaw, authDate) {
+  const params = new URLSearchParams({ auth_date: String(authDate), user: userRaw });
+  const check = [...params.entries()].sort(([a], [b]) => a.localeCompare(b))
+    .map(([key, value]) => key + "=" + value).join("\\n");
+  const webAppKey = await webcrypto.subtle.importKey(
+    "raw", new TextEncoder().encode("WebAppData"),
+    { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
+  );
+  const secret = await webcrypto.subtle.sign("HMAC", webAppKey, new TextEncoder().encode(botToken));
+  const signingKey = await webcrypto.subtle.importKey(
+    "raw", secret, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
+  );
+  const hash = [...new Uint8Array(await webcrypto.subtle.sign(
+    "HMAC", signingKey, new TextEncoder().encode(check)
+  ))].map(b => b.toString(16).padStart(2, "0")).join("");
+  params.set("hash", hash);
+  return params.toString();
+}
+const botNow = Math.floor(Date.now() / 1000);
+const botValidUser = JSON.stringify({ id: 987654321, first_name: "Test", username: "kino_test" });
+const botValid = await makeBotInitData(botValidUser, botNow);
+assert.equal(
+  (await botContext.verifyTelegramInitData(botValid, botToken))?.id,
+  987654321,
+  "bot Worker accepts valid signed Telegram initData"
+);
+assert.equal(
+  await botContext.verifyTelegramInitData(await makeBotInitData(botValidUser, botNow - 86401), botToken),
+  null,
+  "bot Worker rejects stale auth_date"
+);
+assert.equal(
+  await botContext.verifyTelegramInitData(await makeBotInitData(botValidUser, botNow + 120), botToken),
+  null,
+  "bot Worker rejects future auth_date"
+);
+assert.equal(
+  await botContext.verifyTelegramInitData(await makeBotInitData(botValidUser, botNow + 0.5), botToken),
+  null,
+  "bot Worker rejects fractional auth_date"
+);
+assert.equal(
+  await botContext.verifyTelegramInitData(await makeBotInitData(JSON.stringify({ id: "123456789" }), botNow), botToken)
+    .then(user => user?.id),
+  "123456789",
+  "bot Worker accepts valid numeric-string Telegram ID"
+);
+assert.equal(
+  await botContext.verifyTelegramInitData(await makeBotInitData(JSON.stringify({ id: 9007199254740992 }), botNow), botToken),
+  null,
+  "bot Worker rejects unsafe Telegram ID"
+);
+assert.equal(
+  await botContext.verifyTelegramInitData(await makeBotInitData("[]", botNow), botToken),
+  null,
+  "bot Worker rejects array user payload"
+);
+assert.equal(
+  await botContext.verifyTelegramInitData(await makeBotInitData(JSON.stringify({ id: 123, first_name: "x".repeat(257) }), botNow), botToken),
+  null,
+  "bot Worker rejects overlong user profile fields"
+);
+const botTampered = new URLSearchParams(botValid);
+botTampered.set("hash", "0".repeat(64));
+assert.equal(
+  await botContext.verifyTelegramInitData(botTampered.toString(), botToken),
+  null,
+  "bot Worker rejects tampered Telegram signature"
+);
+console.log("Bot Worker Telegram initData tests: 9 passed, 0 failed");
