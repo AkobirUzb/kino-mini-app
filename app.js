@@ -849,6 +849,7 @@ function openMovie(movie){
 }
 
 const telegramMovieLinks = {
+  "Mentalist": "https://t.me/c/5944608281/1084/1086",
   "Temir odam / Iron-man": "https://t.me/c/5944608281/47/83",
   "Temir odam 2 / Iron-man 2": "https://t.me/c/5944608281/47/84",
   "Temir odam 3 / Iron-man 3": "https://t.me/c/5944608281/47/85",
