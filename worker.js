@@ -80,33 +80,67 @@ async function recordApiError(env, request, error) {
 }
 
 function cleanMovie(body) {
-  const title = String(body.title || "").trim();
-  const command = String(body.command || "").trim();
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    throw new Error("So‘rov ma’lumoti noto‘g‘ri.");
+  }
+  if (typeof body.title !== "string" || typeof body.command !== "string") {
+    throw new Error("Kino nomi va bot buyrug‘i matn bo‘lishi kerak.");
+  }
 
-  if (!title || !/^\/[a-zA-Z0-9_]+$/.test(command)) {
-    throw new Error("Kino nomi va to‘g‘ri bot buyrug‘i shart.");
+  const title = body.title.trim();
+  const command = body.command.trim();
+  if (!title || title.length > 200 || !/^\/[a-zA-Z0-9_]+$/.test(command) || command.length > 64) {
+    throw new Error("Kino nomi yoki bot buyrug‘i noto‘g‘ri.");
+  }
+
+  const category = typeof body.category === "string" ? body.category.trim() : "Other";
+  const description = typeof body.description === "string" ? body.description.trim() : "";
+  const posterUrl = typeof body.poster_url === "string" ? body.poster_url.trim() : "";
+  const releaseYear = body.release_year === null || body.release_year === "" || body.release_year === undefined
+    ? null : Number(body.release_year);
+  const sortOrder = body.sort_order === null || body.sort_order === "" || body.sort_order === undefined
+    ? 0 : Number(body.sort_order);
+  const points = body.polygon_points === undefined
+    ? [[0, 0], [100, 0], [100, 100], [0, 100]]
+    : body.polygon_points;
+  const crop = body.crop_settings === undefined ? {} : body.crop_settings;
+
+  if (category.length > 80 || description.length > 10000 || posterUrl.length > 2048) {
+    throw new Error("Kino maydonlaridan biri ruxsat etilgan uzunlikdan oshdi.");
+  }
+  if (releaseYear !== null && (!Number.isSafeInteger(releaseYear) || releaseYear < 1888 || releaseYear > 2200)) {
+    throw new Error("Chiqarilgan yil noto‘g‘ri.");
+  }
+  if (!Number.isSafeInteger(sortOrder) || Math.abs(sortOrder) > 1000000) {
+    throw new Error("Saralash tartibi noto‘g‘ri.");
+  }
+  if (!Array.isArray(points) || points.length < 3 || points.length > 200 ||
+      points.some(point => !Array.isArray(point) || point.length !== 2 ||
+        !Number.isFinite(Number(point[0])) || !Number.isFinite(Number(point[1])) ||
+        Number(point[0]) < 0 || Number(point[0]) > 100 ||
+        Number(point[1]) < 0 || Number(point[1]) > 100)) {
+    throw new Error("Banner koordinatalari noto‘g‘ri.");
+  }
+  if (!crop || typeof crop !== "object" || Array.isArray(crop) ||
+      JSON.stringify(crop).length > 10000) {
+    throw new Error("Crop sozlamalari noto‘g‘ri.");
+  }
+  if (body.is_active !== undefined && ![0, 1, true, false].includes(body.is_active)) {
+    throw new Error("Faollik qiymati noto‘g‘ri.");
   }
 
   return {
     title,
     command,
-    category: String(body.category || "Other").trim() || "Other",
-    description: String(body.description || "").trim(),
-    release_year: body.release_year ? Number(body.release_year) : null,
-    poster_url: String(body.poster_url || "").trim(),
+    category: category || "Other",
+    description,
+    release_year: releaseYear,
+    poster_url: posterUrl,
     banner_shape: body.banner_shape === "custom" ? "custom" : "rectangle",
-    polygon_points: JSON.stringify(
-      Array.isArray(body.polygon_points)
-        ? body.polygon_points
-        : [[0, 0], [100, 0], [100, 100], [0, 100]]
-    ),
-    crop_settings: JSON.stringify(
-      body.crop_settings && typeof body.crop_settings === "object"
-        ? body.crop_settings
-        : {}
-    ),
-    sort_order: Number(body.sort_order || 0),
-    is_active: body.is_active === 0 ? 0 : 1
+    polygon_points: JSON.stringify(points),
+    crop_settings: JSON.stringify(crop),
+    sort_order: sortOrder,
+    is_active: body.is_active === 0 || body.is_active === false ? 0 : 1
   };
 }
 
@@ -933,6 +967,25 @@ export default {
       return json({ error: "Endpoint topilmadi." }, 404);
 
     } catch (error) {
+      if (error instanceof SyntaxError) {
+        return json({ error: "So‘rov JSON formati noto‘g‘ri." }, 400);
+      }
+
+      if (error instanceof Error && [
+        "So‘rov ma’lumoti noto‘g‘ri.",
+        "Kino nomi va bot buyrug‘i matn bo‘lishi kerak.",
+        "Kino nomi yoki bot buyrug‘i noto‘g‘ri.",
+        "Kino maydonlaridan biri ruxsat etilgan uzunlikdan oshdi.",
+        "Chiqarilgan yil noto‘g‘ri.",
+        "Saralash tartibi noto‘g‘ri.",
+        "Banner koordinatalari noto‘g‘ri.",
+        "Crop sozlamalari noto‘g‘ri.",
+        "Faollik qiymati noto‘g‘ri.",
+        "Kino nomi va to‘g‘ri bot buyrug‘i shart."
+      ].includes(error.message)) {
+        return json({ error: error.message }, 400);
+      }
+
       if (
         String(error.message).includes("UNIQUE constraint failed")
       ) {
