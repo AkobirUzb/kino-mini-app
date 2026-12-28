@@ -20,3 +20,5 @@ jobs:
           node --input-type=module --check < cloudflare/qasoskorlar-bot-api.js
       - name: Test movie input validation
         run: node tests/clean-movie.test.mjs
+      - name: Test Bot Worker HTTP payload validation
+        run: node tests/bot-watch-http.test.mjs
