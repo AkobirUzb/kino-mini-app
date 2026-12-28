@@ -116,21 +116,22 @@ function cleanMovie(body) {
   }
   if (!Array.isArray(points) || points.length < 3 || points.length > 200 ||
       points.some(point => !Array.isArray(point) || point.length !== 2 ||
-        !Number.isFinite(Number(point[0])) || !Number.isFinite(Number(point[1])) ||
-        Number(point[0]) < 0 || Number(point[0]) > 100 ||
-        Number(point[1]) < 0 || Number(point[1]) > 100)) {
+        typeof point[0] !== "number" || !Number.isFinite(point[0]) ||
+        typeof point[1] !== "number" || !Number.isFinite(point[1]) ||
+        point[0] < 0 || point[0] > 100 ||
+        point[1] < 0 || point[1] > 100)) {
     throw new Error("Banner koordinatalari noto‘g‘ri.");
   }
   if (!crop || typeof crop !== "object" || Array.isArray(crop) ||
       JSON.stringify(crop).length > 10000) {
     throw new Error("Crop sozlamalari noto‘g‘ri.");
   }
-  const cropZoom = crop.zoom === undefined ? 1 : Number(crop.zoom);
-  const cropX = crop.x === undefined ? 0 : Number(crop.x);
-  const cropY = crop.y === undefined ? 0 : Number(crop.y);
-  if (!Number.isFinite(cropZoom) || cropZoom < 1 || cropZoom > 3 ||
-      !Number.isFinite(cropX) || cropX < -100 || cropX > 100 ||
-      !Number.isFinite(cropY) || cropY < -100 || cropY > 100) {
+  const cropZoom = crop.zoom === undefined ? 1 : crop.zoom;
+  const cropX = crop.x === undefined ? 0 : crop.x;
+  const cropY = crop.y === undefined ? 0 : crop.y;
+  if (typeof cropZoom !== "number" || !Number.isFinite(cropZoom) || cropZoom < 1 || cropZoom > 3 ||
+      typeof cropX !== "number" || !Number.isFinite(cropX) || cropX < -100 || cropX > 100 ||
+      typeof cropY !== "number" || !Number.isFinite(cropY) || cropY < -100 || cropY > 100) {
     throw new Error("Crop qiymatlari ruxsat etilgan oraliqda emas.");
   }
   if (body.is_active !== undefined && ![0, 1, true, false].includes(body.is_active)) {
