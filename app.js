@@ -793,8 +793,7 @@ function searchTermScore(term,query){
   if(term===query)return 0;
   const compactTerm=term.replace(/\s+/g,""),compactQuery=query.replace(/\s+/g,"");
   if(compactTerm===compactQuery)return .015;
-  if(compactTerm.includes(compactQuery))return .08+(compactTerm.length-compactQuery.length)/Math.max(compactTerm.length,1)*.08;
-  if(term.includes(query))return .12+(term.length-query.length)/Math.max(term.length,1)*.08;
+  if(compactQuery.length>=5&&compactTerm.startsWith(compactQuery))return .08+(compactTerm.length-compactQuery.length)/Math.max(compactTerm.length,1)*.08;
   const queryWords=query.split(" "),termWords=term.split(" ");
   const scores=queryWords.map(q=>{
     let best=1;
