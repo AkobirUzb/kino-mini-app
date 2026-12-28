@@ -97,9 +97,13 @@ function cleanMovie(body) {
   const description = typeof body.description === "string" ? body.description.trim() : "";
   const posterUrl = typeof body.poster_url === "string" ? body.poster_url.trim() : "";
   const releaseYear = body.release_year === null || body.release_year === "" || body.release_year === undefined
-    ? null : Number(body.release_year);
+    ? null
+    : (typeof body.release_year === "number" || typeof body.release_year === "string"
+      ? Number(body.release_year) : NaN);
   const sortOrder = body.sort_order === null || body.sort_order === "" || body.sort_order === undefined
-    ? 0 : Number(body.sort_order);
+    ? 0
+    : (typeof body.sort_order === "number" || typeof body.sort_order === "string"
+      ? Number(body.sort_order) : NaN);
   const points = body.polygon_points === undefined
     ? [[0, 0], [100, 0], [100, 100], [0, 100]]
     : body.polygon_points;
