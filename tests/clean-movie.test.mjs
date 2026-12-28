@@ -44,9 +44,11 @@ expectBad("command missing slash", { ...valid, command: "bad" });
 expectBad("command with punctuation", { ...valid, command: "/bad-name" });
 expectBad("command too long", { ...valid, command: "/" + "a".repeat(64) });
 expectBad("year too early", { ...valid, release_year: 1887 });
+expectBad("array year", { ...valid, release_year: [2026] });
 expectBad("year too late", { ...valid, release_year: 2201 });
 expectBad("fractional year", { ...valid, release_year: 2026.5 });
 expectBad("sort order outside bound", { ...valid, sort_order: 1000001 });
+expectBad("array sort order", { ...valid, sort_order: [1] });
 expectBad("polygon too few points", { ...valid, polygon_points: [[0,0],[100,0]] });
 expectBad("polygon string coordinate", { ...valid, polygon_points: [[0,0],["100",0],[100,100]] });
 expectBad("polygon non-finite coordinate", { ...valid, polygon_points: [[0,0],[NaN,0],[100,100]] });
@@ -57,4 +59,4 @@ expectBad("crop x as null", { ...valid, crop_settings: { zoom: 2, x: null, y: 0 
 expectBad("crop y out of range", { ...valid, crop_settings: { zoom: 2, x: 0, y: 101 } });
 expectBad("active flag invalid", { ...valid, is_active: "yes" });
 
-console.log("cleanMovie tests: 27 passed, 0 failed");
+console.log("cleanMovie tests: 29 passed, 0 failed");
