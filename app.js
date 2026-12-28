@@ -39,12 +39,27 @@ const movieMeshes = [];
 const SEARCH_ALIASES = {
   "superman po'lat odam":["superman","supermen","super man","man of steel","men of steel","polat odam","po'lat odam"],
   "superman kelajak odami":["superman","supermen","superman legacy","legacy"],
-  "spider man":["spiderman","spider-man","spider man","orgimchak odam","o'rgimchak odam","urgimchak odam"],
+  "spider man":["spiderman","spider-man","o'rgimchak odam","orgimchak odam","urgimchak odam"],
   "iron man":["ironman","iron-man","temir odam"],
   "captain america":["captainamerica","captain-america","kapitan amerika"],
-  "black panther":["blackpanther","qora pantera"]
+  "black panther":["blackpanther","qora pantera"],
+  "batman":["batmen","betmen"],
+  "doctor strange":["dr strange","doctorstrange","doktor strenj","dr strenj"],
+  "thor":["tor","tór"],
+  "avengers":["qasoskorlar"],
+  "guardians of the galaxy":["galaktika qo'riqchilari","galaktika qoriqchilari"],
+  "deadpool":["dedpul"],
+  "wolverine":["rosomaxa","rosomakha"],
+  "black widow":["qora beva"]
 };
-const SEARCH_SYNONYMS = {"supermen":"superman","super man":"superman","spiderman":"spider man","ironman":"iron man","batmen":"batman","orgimchak":"spider"};
+const SEARCH_SYNONYMS = {
+  "supermen":"superman","super man":"superman","spiderman":"spider man",
+  "ironman":"iron man","batmen":"batman","betmen":"batman",
+  "orgimchak odam":"spider man","urgimchak odam":"spider man",
+  "temir odam":"iron man","kapitan amerika":"captain america",
+  "qora pantera":"black panther","qora beva":"black widow",
+  "qasoskorlar":"avengers","dedpul":"deadpool","rosomaxa":"wolverine"
+};
 
 const colors = {Marvel:"#426ca6",Action:"#a34c3c",Comedy:"#9a7541",Other:"#4d7771"};
 const DEFAULT_ZOOM=24.4;
@@ -724,27 +739,62 @@ function init3D(){
 }
 
 function normalizeSearch(value){
-  let text=String(value||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
-  text=text.replace(/[’‘`´ʻʼ']/g,"").replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ");
+  const cyrillic={
+    "а":"a","б":"b","в":"v","г":"g","д":"d","е":"e","ё":"yo","ж":"j","з":"z","и":"i","й":"y",
+    "к":"k","қ":"q","л":"l","м":"m","н":"n","о":"o","ў":"o","п":"p","р":"r","с":"s","т":"t",
+    "у":"u","ф":"f","х":"x","ҳ":"h","ц":"ts","ч":"ch","ш":"sh","щ":"shch","ъ":"","ь":"",
+    "э":"e","ю":"yu","я":"ya","ғ":"g","і":"i"
+  };
+  let text=String(value||"").toLowerCase().replace(/[а-яёқғҳўіъь]/g,ch=>cyrillic[ch]??ch);
+  text=text.normalize("NFD").replace(/[\\u0300-\\u036f]/g,"");
+  text=text.replace(/[’‘`´ʻʼ']/g,"").replace(/[^a-z0-9]+/g," ").trim().replace(/\\s+/g," ");
   return SEARCH_SYNONYMS[text]||text;
 }
 function editDistance(a,b){
   if(a===b)return 0;if(!a)return b.length;if(!b)return a.length;
+  if(Math.abs(a.length-b.length)>3)return Math.max(a.length,b.length);
   let prev=Array.from({length:b.length+1},(_,i)=>i);
-  for(let i=1;i<=a.length;i++){const row=[i];for(let j=1;j<=b.length;j++)row[j]=Math.min(row[j-1]+1,prev[j]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));prev=row;}
+  for(let i=1;i<=a.length;i++){
+    const row=[i];
+    for(let j=1;j<=b.length;j++)row[j]=Math.min(row[j-1]+1,prev[j]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));
+    prev=row;
+  }
   return prev[b.length];
 }
 function movieSearchTerms(movie){
   const title=normalizeSearch(movie.title||"");
-  const aliases=Object.entries(SEARCH_ALIASES).filter(([key,values])=>values.some(v=>normalizeSearch(v)===title)||normalizeSearch(key)===title).flatMap(([key,values])=>[key,...values]);
+  const aliases=Object.entries(SEARCH_ALIASES)
+    .filter(([key,values])=>title===normalizeSearch(key)||title.startsWith(normalizeSearch(key)+" ")||values.some(value=>title===normalizeSearch(value)||title.startsWith(normalizeSearch(value)+" ")))
+    .flatMap(([key,values])=>[key,...values]);
   return [...new Set([title,...aliases.map(normalizeSearch),normalizeSearch(movie.command||""),normalizeSearch(movie.planet_name||"")].filter(Boolean))];
+}
+function searchTermScore(term,query){
+  if(term===query)return 0;
+  if(term.includes(query))return .04+(term.length-query.length)/Math.max(term.length,1)*.08;
+  const queryWords=query.split(" "),termWords=term.split(" ");
+  const scores=queryWords.map(q=>{
+    let best=1;
+    for(const word of termWords){
+      if(word===q){best=0;break;}
+      if(word.includes(q)){best=Math.min(best,.06+(word.length-q.length)/Math.max(word.length,1)*.12);continue;}
+      if(q.length>=3&&word.startsWith(q)){best=Math.min(best,.12+(word.length-q.length)/Math.max(word.length,1)*.18);continue;}
+      const distance=editDistance(q,word);
+      const ratio=distance/Math.max(q.length,word.length,1);
+      if(distance<=(Math.max(q.length,word.length)>=8?2:1))best=Math.min(best,ratio);
+    }
+    return best;
+  });
+  return scores.reduce((sum,score)=>sum+score,0)/Math.max(scores.length,1);
 }
 function rankSearchResults(items,query){
   if(!query)return items;
-  const direct=items.filter(movie=>movieSearchTerms(movie).some(term=>term.includes(query)||query.includes(term)));
-  if(direct.length)return direct;
-  const ranked=items.map(movie=>{const terms=movieSearchTerms(movie);let score=Math.min(...terms.map(term=>{const words=term.split(" ");if(words.some(word=>word.startsWith(query)||query.startsWith(word)))return Math.abs(term.length-query.length)*.35;return editDistance(term,query)/(Math.max(term.length,query.length)||1);}));return {movie,score};}).filter(item=>item.score<=.42).sort((a,b)=>a.score-b.score);
-  return ranked.slice(0,12).map(item=>item.movie);
+  if(query.length<2)return items.filter(movie=>movieSearchTerms(movie).includes(query));
+  return items.map((movie,index)=>{
+    const score=Math.min(...movieSearchTerms(movie).map(term=>searchTermScore(term,query)));
+    return {movie,score,index};
+  }).filter(item=>item.score<=.34)
+    .sort((a,b)=>a.score-b.score||a.index-b.index)
+    .slice(0,12).map(item=>item.movie);
 }
 function updateSearchHint(query,visible,candidates){
   let hint=document.querySelector("#searchHint");if(!hint)return;
