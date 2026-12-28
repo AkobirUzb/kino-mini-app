@@ -46,7 +46,6 @@ const SEARCH_ALIASES = {
   "batman":["batmen","betmen"],
   "doctor strange":["dr strange","doctorstrange","doktor strenj","dr strenj"],
   "thor":["tor","tór"],
-  "avengers":["qasoskorlar"],
   "guardians of the galaxy":["galaktika qo'riqchilari","galaktika qoriqchilari"],
   "deadpool":["dedpul"],
   "wolverine":["rosomaxa","rosomakha"],
@@ -773,6 +772,7 @@ function normalizeSearch(value){
 }
 function editDistance(a,b){
   if(a===b)return 0;if(!a)return b.length;if(!b)return a.length;
+  if(a.length===b.length){let first=-1,second=-1;for(let i=0;i<a.length;i++)if(a[i]!==b[i]){if(first<0)first=i;else if(second<0)second=i;else{first=-2;break;}}if(first>=0&&second===first+1&&a[first]===b[second]&&a[second]===b[first])return 1;}
   if(Math.abs(a.length-b.length)>3)return Math.max(a.length,b.length);
   let prev=Array.from({length:b.length+1},(_,i)=>i);
   for(let i=1;i<=a.length;i++){
@@ -800,7 +800,7 @@ function searchTermScore(term,query){
     let best=1;
     for(const word of termWords){
       if(word===q){best=0;break;}
-      if(word.includes(q)){best=Math.min(best,.06+(word.length-q.length)/Math.max(word.length,1)*.12);continue;}
+      if(q.length>=3&&word.includes(q)){best=Math.min(best,.06+(word.length-q.length)/Math.max(word.length,1)*.12);continue;}
       if(q.length>=3&&word.startsWith(q)){best=Math.min(best,.12+(word.length-q.length)/Math.max(word.length,1)*.18);continue;}
       const distance=editDistance(q,word);
       const ratio=distance/Math.max(q.length,word.length,1);
@@ -819,7 +819,7 @@ function rankSearchResults(items,query){
     const score=Math.min(...movieSearchTerms(movie).map(term=>searchTermScore(term,query)));
     return {movie,score,exactTitle,index};
   }).filter(item=>item.score<=.34)
-    .sort((a,b)=>Number(b.exactTitle)-Number(a.exactTitle)||a.score-b.score||a.index-b.index)
+    .sort((a,b)=>Number(b.exactTitle)-Number(a.exactTitle)||a.score-b.score||(a.movie.title||"").length-(b.movie.title||"").length||a.index-b.index)
     .slice(0,12).map(item=>item.movie);
 }
 function updateSearchHint(query,visible,candidates){
