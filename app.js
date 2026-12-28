@@ -37,8 +37,8 @@ const raycaster = new THREE.Raycaster();
 const pointerNdc = new THREE.Vector2();
 const movieMeshes = [];
 const SEARCH_ALIASES = {
-  "superman po'lat odam":["superman","supermen","super man","man of steel","men of steel","polat odam","po'lat odam"],
-  "superman kelajak odami":["superman","supermen","superman legacy","legacy"],
+  "superman po'lat odam":["man of steel","men of steel","polat odam","po'lat odam","steel man"],
+  "superman kelajak odami":["superman legacy","legacy of superman","kelajak odami"],
   "spider man":["spiderman","spider-man","o'rgimchak odam","orgimchak odam","urgimchak odam"],
   "iron man":["ironman","iron-man","temir odam"],
   "captain america":["captainamerica","captain-america","kapitan amerika"],
@@ -51,7 +51,7 @@ const SEARCH_ALIASES = {
   "deadpool":["dedpul"],
   "wolverine":["rosomaxa","rosomakha"],
   "black widow":["qora beva"],
-  "agent carter":["agent karter","agent karter"],
+  "agent carter":["agent karter","agent kərter"],
   "ghost rider":["arvoh poygachi"],
   "ant man":["antman","ant-man","chumoli odam"],
   "agents of shield":["qalqon agentlari","shield agents"],
@@ -60,15 +60,15 @@ const SEARCH_ALIASES = {
   "captain marvel":["kapitan marvel"],
   "wakanda":["vakanda","vakanda ko'zlari"],
   "punisher":["jazolovchi"],
-  "she hulk":["shehulk","she hulk"],
-  "venom":["venom film"],
+  "she hulk":["shehulk","she hulk","ayol hulk"],
+  "venom":["venom film","zahar","zaharlovchi"],
   "logan":["wolverine logan"],
   "blade":["bleyd"],
   "daredevil":["dedeydevil","dare devil"],
-  "what if":["what if","agar shunday bo'lsa"],
+  "what if":["what if","agar shunday bo'lsa","nima bo'lganda edi"],
   "thunderbolts":["momaqaldiroqlar","yangi qasoskorlar"],
-  "spider verse":["olamlar aro","olamlar to'ri"],
-  "flash":["flesh","flash seriali"]
+  "spider verse":["olamlar aro","olamlar to'ri","o'rgimchak olami"],
+  "flash":["flash seriali","the flash","chaqmoq qahramon"]
 };
 const SEARCH_SYNONYMS = {
   "supermen":"superman","super man":"superman","spiderman":"spider man",
