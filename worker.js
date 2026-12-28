@@ -445,12 +445,18 @@ export default {
           await env.DB.prepare("UPDATE continents SET map_polygon=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(continentId).run();
           return json({ ok: true, continent_id: continentId, map_polygon: null });
         }
-        const points = body?.points;
+        if (!body || typeof body !== "object" || Array.isArray(body)) {
+          return json({ error: "So‘rov ma’lumoti noto‘g‘ri." }, 400);
+        }
+        const points = body.points;
         if (!Array.isArray(points) || points.length < 3 || points.length > 200 ||
-            points.some(p => !Array.isArray(p) || p.length !== 2 || !Number.isFinite(Number(p[0])) || !Number.isFinite(Number(p[1])) || Number(p[0]) < 0 || Number(p[0]) > 2048 || Number(p[1]) < 0 || Number(p[1]) > 1024)) {
+            points.some(p => !Array.isArray(p) || p.length !== 2 ||
+              typeof p[0] !== "number" || !Number.isFinite(p[0]) ||
+              typeof p[1] !== "number" || !Number.isFinite(p[1]) ||
+              p[0] < 0 || p[0] > 2048 || p[1] < 0 || p[1] > 1024)) {
           return json({ error: "Chegara 3–200 ta to'g'ri koordinatadan iborat bo'lishi kerak." }, 400);
         }
-        const normalized = points.map(p => [Number(p[0]), Number(p[1])]);
+        const normalized = points;
         const area = Math.abs(normalized.reduce((sum,p,i)=>{const q=normalized[(i+1)%normalized.length];return sum+p[0]*q[1]-q[0]*p[1]},0))/2;
         if (area < 500) return json({ error: "Qit'a shakli juda kichik yoki buzilgan." }, 400);
         const orient=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
@@ -703,7 +709,11 @@ export default {
           await env.DB.prepare("UPDATE planets SET map_x=NULL, map_y=NULL, updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(countryId).run();
           return json({ ok: true, country_id: countryId, map_x: null, map_y: null });
         }
-        const x = Number(body?.x), y = Number(body?.y);
+        if (!body || typeof body !== "object" || Array.isArray(body) ||
+            typeof body.x !== "number" || typeof body.y !== "number") {
+          return json({ error: "Xarita koordinatalari raqam bo‘lishi kerak." }, 400);
+        }
+        const x = body.x, y = body.y;
         if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || x > 2048 || y < 0 || y > 1024) {
           return json({ error: "Xarita koordinatalari noto‘g‘ri (x: 0–2048, y: 0–1024)." }, 400);
         }
@@ -730,10 +740,12 @@ export default {
           return json({ error: "Kino ID noto‘g‘ri." }, 400);
         }
         const body = await request.json();
-        if (!body || !Array.isArray(body.country_ids) || body.country_ids.length > 30) {
+        if (!body || typeof body !== "object" || Array.isArray(body) ||
+            !Array.isArray(body.country_ids) || body.country_ids.length > 30 ||
+            body.country_ids.some(id => typeof id !== "number")) {
           return json({ error: "country_ids ro‘yxati noto‘g‘ri (0–30 ta davlat)." }, 400);
         }
-        const countryIds = [...new Set(body.country_ids.map(Number))];
+        const countryIds = [...new Set(body.country_ids)];
         if (countryIds.some(id => !Number.isSafeInteger(id) || id < 1)) {
           return json({ error: "Davlat ID noto‘g‘ri." }, 400);
         }
@@ -799,7 +811,10 @@ export default {
           return json({ ok: true, pinned: false, movie_id: movieId });
         }
 
-        const planetId = Number(body.planet_id);
+        if (typeof body.planet_id !== "number") {
+          return json({ error: "Davlat ID raqam bo‘lishi kerak." }, 400);
+        }
+        const planetId = body.planet_id;
         if (!Number.isSafeInteger(planetId) || planetId < 1) {
           return json({ error: "Davlat ID noto‘g‘ri." }, 400);
         }
@@ -849,12 +864,12 @@ export default {
         }
         const point = body && body.position;
         if (!point || typeof point !== "object" || Array.isArray(point) ||
-            !Number.isFinite(Number(point.x)) ||
-            !Number.isFinite(Number(point.y)) ||
-            !Number.isFinite(Number(point.z))) {
+            typeof point.x !== "number" || !Number.isFinite(point.x) ||
+            typeof point.y !== "number" || !Number.isFinite(point.y) ||
+            typeof point.z !== "number" || !Number.isFinite(point.z)) {
           return json({ error: "Globus koordinatalari noto‘g‘ri." }, 400);
         }
-        const vector = { x: Number(point.x), y: Number(point.y), z: Number(point.z) };
+        const vector = { x: point.x, y: point.y, z: point.z };
         const length = Math.hypot(vector.x, vector.y, vector.z);
         if (length < 0.0001 || length > 1000) {
           return json({ error: "Globus koordinatalari ruxsat etilgan oraliqda emas." }, 400);
