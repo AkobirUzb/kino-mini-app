@@ -799,7 +799,6 @@ function searchTermScore(term,query){
     let best=1;
     for(const word of termWords){
       if(word===q){best=0;break;}
-      if(q.length>=3&&word.includes(q)){best=Math.min(best,.06+(word.length-q.length)/Math.max(word.length,1)*.12);continue;}
       if(q.length>=3&&word.startsWith(q)){best=Math.min(best,.12+(word.length-q.length)/Math.max(word.length,1)*.18);continue;}
       const distance=editDistance(q,word);
       const ratio=distance/Math.max(q.length,word.length,1);
