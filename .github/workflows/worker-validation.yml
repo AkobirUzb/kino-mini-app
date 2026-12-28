@@ -22,3 +22,5 @@ jobs:
         run: node tests/clean-movie.test.mjs
       - name: Test Bot Worker HTTP payload validation
         run: node tests/bot-watch-http.test.mjs
+      - name: Test Admin Worker HTTP authentication
+        run: node tests/admin-worker-http.test.mjs
