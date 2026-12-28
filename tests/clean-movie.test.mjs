@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import vm from "node:vm";
+import { webcrypto } from "node:crypto";
 
 const source = fs.readFileSync(new URL("../worker.js", import.meta.url), "utf8");
 const start = source.indexOf("function isPositiveSafeInteger(value) {");
@@ -74,3 +75,63 @@ expectBad("crop y out of range", { ...valid, crop_settings: { zoom: 2, x: 0, y: 
 expectBad("active flag invalid", { ...valid, is_active: "yes" });
 
 console.log("validation tests: 37 passed, 0 failed");
+
+// Telegram Mini App initData signature and freshness tests.
+const authSource = source.slice(
+  source.indexOf("async function hmac("),
+  source.indexOf("\n\nasync function ensureUser", source.indexOf("async function hmac("))
+);
+assert.ok(authSource.length > 0, "Telegram auth function boundaries must exist");
+const authContext = { crypto: webcrypto, TextEncoder, URLSearchParams, Date };
+vm.runInNewContext(
+  authSource + "\nglobalThis.telegramUser = telegramUser; globalThis.hmac = hmac;",
+  authContext
+);
+const botToken = "unit-test-only-token";
+const toHex = bytes => [...bytes].map(b => b.toString(16).padStart(2, "0")).join("");
+async function makeInitData(userRaw, authDate) {
+  const params = new URLSearchParams({ auth_date: String(authDate), user: userRaw });
+  const check = [...params.entries()].sort(([a], [b]) => a.localeCompare(b))
+    .map(([key, value]) => `${key}=${value}`).join("\n");
+  const secret = await authContext.hmac(new TextEncoder().encode("WebAppData"), botToken);
+  const hash = toHex(await authContext.hmac(secret, check));
+  params.set("hash", hash);
+  return params.toString();
+}
+async function expectTelegramBad(name, userRaw, authDate) {
+  const initData = await makeInitData(userRaw, authDate);
+  await assert.rejects(
+    authContext.telegramUser(
+      { headers: new Headers({ "X-Telegram-Init-Data": initData }) },
+      { BOT_TOKEN: botToken }
+    ),
+    undefined,
+    name
+  );
+}
+const now = Math.floor(Date.now() / 1000);
+const validUser = JSON.stringify({ id: 123456789, first_name: "Test", username: "kino_test" });
+const validInitData = await makeInitData(validUser, now);
+const parsedUser = await authContext.telegramUser(
+  { headers: new Headers({ "X-Telegram-Init-Data": validInitData }) },
+  { BOT_TOKEN: botToken }
+);
+assert.equal(parsedUser.id, 123456789, "valid signed Telegram initData is accepted");
+await expectTelegramBad("stale Telegram auth_date rejected", validUser, now - 86401);
+await expectTelegramBad("future Telegram auth_date rejected", validUser, now + 31);
+await expectTelegramBad("malformed signed user JSON rejected", "{bad-json", now);
+await expectTelegramBad("array Telegram user rejected", "[]", now);
+await expectTelegramBad("invalid Telegram user ID rejected", JSON.stringify({ id: "abc" }), now);
+await expectTelegramBad("overlong Telegram username rejected", JSON.stringify({ id: 123, username: "x".repeat(65) }), now);
+const tampered = new URLSearchParams(validInitData);
+tampered.set("hash", "0".repeat(64));
+await assert.rejects(
+  authContext.telegramUser(
+    { headers: new Headers({ "X-Telegram-Init-Data": tampered.toString() }) },
+    { BOT_TOKEN: botToken }
+  ),
+  undefined,
+  "tampered Telegram initData signature rejected"
+);
+console.log("Telegram initData tests: 8 passed, 0 failed");
+
