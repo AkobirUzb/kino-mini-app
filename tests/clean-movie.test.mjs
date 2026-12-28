@@ -154,7 +154,7 @@ const botWorkerToken = "bot-worker-unit-test-token";
 async function makeBotInitData(userRaw, authDate) {
   const params = new URLSearchParams({ auth_date: String(authDate), user: userRaw });
   const check = [...params.entries()].sort(([a], [b]) => a.localeCompare(b))
-    .map(([key, value]) => key + "=" + value).join("\\n");
+    .map(([key, value]) => key + "=" + value).join("\n");
   const webAppKey = await webcrypto.subtle.importKey(
     "raw", new TextEncoder().encode("WebAppData"),
     { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
