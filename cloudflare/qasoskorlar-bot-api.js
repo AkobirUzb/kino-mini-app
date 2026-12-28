@@ -95,7 +95,10 @@ export default {
     try { body = await request.json(); } catch {
       return Response.json({ error: "So‘rov formati noto‘g‘ri." }, { status: 400, headers });
     }
-    const command = String(body.command || "");
+    if (!body || typeof body !== "object" || Array.isArray(body) || typeof body.command !== "string") {
+      return Response.json({ error: "So‘rov ma’lumoti noto‘g‘ri." }, { status: 400, headers });
+    }
+    const command = body.command;
     if (!/^\/[a-zA-Z0-9_]{1,64}$/.test(command))
       return Response.json({ error: "Kino buyrug‘i noto‘g‘ri." }, { status: 400, headers });
     let mapping;
