@@ -79,6 +79,10 @@ async function recordApiError(env, request, error) {
   }
 }
 
+function isPositiveSafeInteger(value) {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
+}
+
 function cleanMovie(body) {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
     throw new Error("So‘rov ma’lumoti noto‘g‘ri.");
@@ -410,9 +414,9 @@ export default {
           if (!body || typeof body !== "object" || Array.isArray(body)) {
             return json({ error: "So‘rov ma’lumoti noto‘g‘ri." }, 400);
           }
-          const movieId = Number(body.movie_id);
+          const movieId = body.movie_id;
 
-          if (!Number.isSafeInteger(movieId) || movieId < 1) {
+          if (!isPositiveSafeInteger(movieId)) {
             return json({ error: "Kino ID noto'g'ri." }, 400);
           }
 
@@ -440,10 +444,14 @@ export default {
         );
 
         if (request.method === "DELETE" && favMatch) {
+          const movieId = Number(favMatch[1]);
+          if (!isPositiveSafeInteger(movieId)) {
+            return json({ error: "Kino ID noto'g'ri." }, 400);
+          }
           await env.DB.prepare(
             "DELETE FROM favorites WHERE telegram_id = ? AND movie_id = ?"
           )
-            .bind(String(user.id), Number(favMatch[1]))
+            .bind(String(user.id), movieId)
             .run();
 
           return json({ ok: true });
