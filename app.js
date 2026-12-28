@@ -833,11 +833,33 @@ function editDistance(a,b){
   return prev[b.length];
 }
 function movieSearchTerms(movie){
-  const title=normalizeSearch(movie.title||"");
-  const aliases=Object.entries(SEARCH_ALIASES)
-    .filter(([key,values])=>title===normalizeSearch(key)||title.startsWith(normalizeSearch(key)+" ")||values.some(value=>title===normalizeSearch(value)||title.startsWith(normalizeSearch(value)+" ")))
+  // Future-proof indexing: every newly added movie gets search variants from its own metadata.
+  const rawFields=[
+    movie.title,movie.original_title,movie.title_en,movie.title_uz,movie.title_ru,
+    movie.command,movie.search_aliases,movie.aliases
+  ];
+  const rawValues=rawFields.flatMap(value=>Array.isArray(value)?value:(typeof value==="string"?[value]:[]));
+  const titleText=String(movie.title||"");
+  // Titles often contain both local and original names in parentheses or after a slash.
+  const titleParts=titleText.split(/[\/|()[\]]+/).map(part=>part.trim()).filter(Boolean);
+  const generated=[];
+  for(const raw of [...rawValues,...titleParts]){
+    const normalized=normalizeSearch(raw);
+    if(!normalized)continue;
+    generated.push(normalized);
+    generated.push(normalized.replace(/\s+/g,""));
+    generated.push(normalized.replace(/\s+/g,"-"));
+    generated.push(normalized.replace(/\s+/g,""));
+  }
+  // Add curated franchise aliases when a title clearly belongs to that alias family.
+  const normalizedTitle=normalizeSearch(titleText);
+  const curated=Object.entries(SEARCH_ALIASES)
+    .filter(([key,values])=>{
+      const candidates=[key,...values].map(normalizeSearch).filter(Boolean);
+      return candidates.some(candidate=>normalizedTitle===candidate||normalizedTitle.startsWith(candidate+" ")||normalizedTitle.endsWith(" "+candidate));
+    })
     .flatMap(([key,values])=>[key,...values]);
-  return [...new Set([title,...aliases.map(normalizeSearch),normalizeSearch(movie.command||""),normalizeSearch(movie.planet_name||"")].filter(Boolean))];
+  return [...new Set([...generated,...curated.map(normalizeSearch),normalizeSearch(movie.planet_name||"")].filter(Boolean))];
 }
 function searchTermScore(term,query){
   if(term===query)return 0;
