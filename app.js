@@ -103,11 +103,20 @@ const SEARCH_ALIASES = {
   "x men dark phoenix":["x odamlar qora feniks"],
   "x men the last stand":["x odamlar 3 songi jang"],
   "the wolverine":["rosomaxa olmas"],
-  "captain marvel":["kapitan marvel"],
-  "black widow":["qora beva"],
   "the punisher":["jazolovchi"],
-  "i am groot":["men grutman"],
-  "agents of shield":["qalqon agentlari"]
+
+  "galaktika qoriqchilari 1":["gallaktika qoriqchilari 1","guardians galaxy 1","gotg 1","galaktika qorovullari 1"],
+  "galaktika qoriqchilari 2":["gallaktika qoriqchilari 2","guardians galaxy 2","gotg 2","galaktika qorovullari 2"],
+  "galaktika qoriqchilari 3":["gallaktika qoriqchilari 3","guardians galaxy 3","gotg 3","galaktika qorovullari 3"],
+  "incredible hulk":["the incredible hulk","incrediblehulk","aql bovar qilmas hulk","ulkan hulk"],
+  "jessica jones":["jesika jons","jessikajones","jessika jones seriali","jessica jones serial"],
+  "legion":["legion seriali","legion tv","legion television","legion serial"],
+  "x2 x odamlar birlashishi":["x2 x men united","x men 2","iks odamlar 2","x odamlar 2 birlashishi"],
+  "the marvels":["marvels","kapitan marvel 2","marvel qahramonlari 2","the marvels film"],
+  "marvel zombies":["marvel zombilari","zombi marvel","marvel zombies serial","marvel zombilar"],
+  "ironheart":["iron heart","temir yurak","temiryurak","ironheart seriali"],
+  "hulk":["xalk","halk","yashil bahaybat","hulk filmi"],
+  "spider woman":["spiderwoman","o'rgimchak ayol","orgimchak ayol","urgimchak ayol"]
 };
 const SEARCH_SYNONYMS = {
   "supermen":"superman","super man":"superman","spiderman":"spider man",
