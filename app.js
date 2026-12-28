@@ -50,7 +50,25 @@ const SEARCH_ALIASES = {
   "guardians of the galaxy":["galaktika qo'riqchilari","galaktika qoriqchilari"],
   "deadpool":["dedpul"],
   "wolverine":["rosomaxa","rosomakha"],
-  "black widow":["qora beva"]
+  "black widow":["qora beva"],
+  "agent carter":["agent karter","agent karter"],
+  "ghost rider":["arvoh poygachi"],
+  "ant man":["antman","ant-man","chumoli odam"],
+  "agents of shield":["qalqon agentlari","shield agents"],
+  "i am groot":["men grutman","groot seriali"],
+  "x men":["x-men","x odamlar","iks odamlar"],
+  "captain marvel":["kapitan marvel"],
+  "wakanda":["vakanda","vakanda ko'zlari"],
+  "punisher":["jazolovchi"],
+  "she hulk":["shehulk","she hulk"],
+  "venom":["venom film"],
+  "logan":["wolverine logan"],
+  "blade":["bleyd"],
+  "daredevil":["dedeydevil","dare devil"],
+  "what if":["what if","agar shunday bo'lsa"],
+  "thunderbolts":["momaqaldiroqlar","yangi qasoskorlar"],
+  "spider verse":["olamlar aro","olamlar to'ri"],
+  "flash":["flesh","flash seriali"]
 };
 const SEARCH_SYNONYMS = {
   "supermen":"superman","super man":"superman","spiderman":"spider man",
@@ -58,7 +76,10 @@ const SEARCH_SYNONYMS = {
   "orgimchak odam":"spider man","urgimchak odam":"spider man",
   "temir odam":"iron man","kapitan amerika":"captain america",
   "qora pantera":"black panther","qora beva":"black widow",
-  "qasoskorlar":"avengers","dedpul":"deadpool","rosomaxa":"wolverine"
+  "qasoskorlar":"avengers","dedpul":"deadpool","rosomaxa":"wolverine",
+  "arvoh poygachi":"ghost rider","chumoli odam":"ant man","qalqon agentlari":"agents of shield",
+  "grutman":"i am groot","x odamlar":"x men","iks odamlar":"x men","kapitan marvel":"captain marvel",
+  "vakanda":"wakanda","jazolovchi":"punisher","bleyd":"blade","momaqaldiroqlar":"thunderbolts"
 };
 
 const colors = {Marvel:"#426ca6",Action:"#a34c3c",Comedy:"#9a7541",Other:"#4d7771"};
