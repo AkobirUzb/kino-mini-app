@@ -767,8 +767,8 @@ function normalizeSearch(value){
     "э":"e","ю":"yu","я":"ya","ғ":"g","і":"i"
   };
   let text=String(value||"").toLowerCase().replace(/[а-яёқғҳўіъь]/g,ch=>cyrillic[ch]??ch);
-  text=text.normalize("NFD").replace(/[\\u0300-\\u036f]/g,"");
-  text=text.replace(/[’‘`´ʻʼ']/g,"").replace(/[^a-z0-9]+/g," ").trim().replace(/\\s+/g," ");
+  text=text.normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+  text=text.replace(/[’‘`´ʻʼ']/g,"").replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ");
   return SEARCH_SYNONYMS[text]||text;
 }
 function editDistance(a,b){
