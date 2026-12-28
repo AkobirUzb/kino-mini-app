@@ -44,7 +44,7 @@ const SEARCH_ALIASES = {
   "captain america":["captainamerica","captain-america","kapitan amerika"],
   "black panther":["blackpanther","qora pantera"]
 };
-const SEARCH_SYNONYMS = {"supermen":"superman","spiderman":"spider man","ironman":"iron man","batmen":"batman","orgimchak":"spider"};
+const SEARCH_SYNONYMS = {"supermen":"superman","super man":"superman","spiderman":"spider man","ironman":"iron man","batmen":"batman","orgimchak":"spider"};
 
 const colors = {Marvel:"#426ca6",Action:"#a34c3c",Comedy:"#9a7541",Other:"#4d7771"};
 const DEFAULT_ZOOM=24.4;
@@ -724,8 +724,8 @@ function init3D(){
 }
 
 function normalizeSearch(value){
-  let text=String(value||"").toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g,"");
-  text=text.replace(/[’‘`´ʻʼ']/g,"").replace(/[^a-z0-9]+/g," ").trim().replace(/\\s+/g," ");
+  let text=String(value||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+  text=text.replace(/[’‘`´ʻʼ']/g,"").replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ");
   return SEARCH_SYNONYMS[text]||text;
 }
 function editDistance(a,b){
