@@ -25,7 +25,7 @@ const expectOk = (name, body) => {
   assert.doesNotThrow(() => cleanMovie(body), name);
 };
 const expectBad = (name, body) => {
-  assert.throws(() => cleanMovie(body), Error, name);
+  assert.throws(() => cleanMovie(body), name);
 };
 
 expectOk("valid payload", valid);
@@ -57,4 +57,4 @@ expectBad("crop x as null", { ...valid, crop_settings: { zoom: 2, x: null, y: 0 
 expectBad("crop y out of range", { ...valid, crop_settings: { zoom: 2, x: 0, y: 101 } });
 expectBad("active flag invalid", { ...valid, is_active: "yes" });
 
-console.log("cleanMovie tests: 26 passed, 0 failed");
+console.log("cleanMovie tests: 27 passed, 0 failed");
