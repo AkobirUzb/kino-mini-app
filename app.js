@@ -36,7 +36,16 @@ let pinchDistance = 0, targetZoom = 24.4, selectedMesh = null;
 const raycaster = new THREE.Raycaster();
 const pointerNdc = new THREE.Vector2();
 const movieMeshes = [];
-const categoryNames = ["Barchasi","Marvel","Action","Comedy","Other"];
+const SEARCH_ALIASES = {
+  "superman po'lat odam":["superman","supermen","super man","man of steel","men of steel","polat odam","po'lat odam"],
+  "superman kelajak odami":["superman","supermen","superman legacy","legacy"],
+  "spider man":["spiderman","spider-man","spider man","orgimchak odam","o'rgimchak odam","urgimchak odam"],
+  "iron man":["ironman","iron-man","temir odam"],
+  "captain america":["captainamerica","captain-america","kapitan amerika"],
+  "black panther":["blackpanther","qora pantera"]
+};
+const SEARCH_SYNONYMS = {"supermen":"superman","spiderman":"spider man","ironman":"iron man","batmen":"batman","orgimchak":"spider"};
+
 const colors = {Marvel:"#426ca6",Action:"#a34c3c",Comedy:"#9a7541",Other:"#4d7771"};
 const DEFAULT_ZOOM=24.4;
 const MIN_ZOOM=DEFAULT_ZOOM/2,MAX_ZOOM=500000;
@@ -714,10 +723,43 @@ function init3D(){
   animate();
 }
 
+function normalizeSearch(value){
+  let text=String(value||"").toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g,"");
+  text=text.replace(/[’‘`´ʻʼ']/g,"").replace(/[^a-z0-9]+/g," ").trim().replace(/\\s+/g," ");
+  return SEARCH_SYNONYMS[text]||text;
+}
+function editDistance(a,b){
+  if(a===b)return 0;if(!a)return b.length;if(!b)return a.length;
+  let prev=Array.from({length:b.length+1},(_,i)=>i);
+  for(let i=1;i<=a.length;i++){const row=[i];for(let j=1;j<=b.length;j++)row[j]=Math.min(row[j-1]+1,prev[j]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));prev=row;}
+  return prev[b.length];
+}
+function movieSearchTerms(movie){
+  const title=normalizeSearch(movie.title||"");
+  const aliases=Object.entries(SEARCH_ALIASES).filter(([key,values])=>values.some(v=>normalizeSearch(v)===title)||normalizeSearch(key)===title).flatMap(([key,values])=>[key,...values]);
+  return [...new Set([title,...aliases.map(normalizeSearch),normalizeSearch(movie.command||""),normalizeSearch(movie.planet_name||"")].filter(Boolean))];
+}
+function rankSearchResults(items,query){
+  if(!query)return items;
+  const direct=items.filter(movie=>movieSearchTerms(movie).some(term=>term.includes(query)||query.includes(term)));
+  if(direct.length)return direct;
+  const ranked=items.map(movie=>{const terms=movieSearchTerms(movie);let score=Math.min(...terms.map(term=>{const words=term.split(" ");if(words.some(word=>word.startsWith(query)||query.startsWith(word)))return Math.abs(term.length-query.length)*.35;return editDistance(term,query)/(Math.max(term.length,query.length)||1);}));return {movie,score};}).filter(item=>item.score<=.42).sort((a,b)=>a.score-b.score);
+  return ranked.slice(0,12).map(item=>item.movie);
+}
+function updateSearchHint(query,visible,candidates){
+  let hint=document.querySelector("#searchHint");if(!hint)return;
+  if(!query){hint.textContent="";hint.hidden=true;return;}
+  if(visible.length){hint.textContent=visible.length===1?"1 ta mos natija":visible.length+" ta mos natija";hint.hidden=false;return;}
+  hint.textContent=candidates.length?"Mos kino topilmadi. Boshqacha yozib ko‘ring.":"Bu davlatda hozircha kino yo‘q.";
+  hint.hidden=false;
+}
 function addMovieTiles(){
   movieMeshes.forEach(m=>{globe.remove(m);m.material.map?.dispose();m.material.dispose();m.geometry.dispose()});movieMeshes.length=0;
   const placements=buildMovieTerritoryPlacements(movies);
-  const visible=movies.filter(m=>(activeCategory==="Barchasi"||m.category===activeCategory)&&m.title.toLowerCase().includes(searchInput.value.trim().toLowerCase()));
+  const query=normalizeSearch(searchInput.value);
+  let candidates=movies.filter(m=>activeCategory==="Barchasi"||getMovieTerritorySlug(m)===activeCategory);
+  let visible=rankSearchResults(candidates,query);
+  updateSearchHint(query,visible,candidates);
   visible.forEach((movie,i)=>{
     const key=String(movie.id??movie.command??movie.title);
     const slugs=getMovieTerritorySlugs(movie),countrySlugs=slugs.length?slugs:[null];
@@ -1040,7 +1082,9 @@ profileButton.addEventListener("click",()=>{profilePanel.hidden=!profilePanel.hi
 function closeMovie(){detailBackdrop.classList.remove("open")}
 function renderCategories(){
   categoryList.innerHTML="";
-  categoryNames.forEach(name=>{const b=document.createElement("button");b.className="category"+(name===activeCategory?" active":"");b.textContent=name==="Barchasi"?"Barcha kinolar":name;b.addEventListener("click",()=>{activeCategory=name;renderCategories();addMovieTiles();closeMenu()});categoryList.appendChild(b)});
+  const states=battleworldCountries.filter(country=>country.is_active!==0&&country.planet_type!=="genre"&&country.continent_id!=null).sort((a,b)=>(Number(a.sort_order)||0)-(Number(b.sort_order)||0)||String(a.name).localeCompare(String(b.name)));
+  const entries=[{slug:"Barchasi",name:"Barcha kinolar"},...states.map(country=>({slug:country.slug,name:country.name}))];
+  entries.forEach(entry=>{const b=document.createElement("button");b.className="category"+(entry.slug===activeCategory?" active":"");b.textContent=entry.name;b.addEventListener("click",()=>{activeCategory=entry.slug;renderCategories();addMovieTiles();closeMenu()});categoryList.appendChild(b)});
 }
 function openMenu(){document.body.classList.add("menu-open");menuButton.setAttribute("aria-expanded","true")}
 function closeMenu(){document.body.classList.remove("menu-open");menuButton.setAttribute("aria-expanded","false")}
