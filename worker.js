@@ -232,12 +232,16 @@ async function telegramUser(request, env) {
   }
 
   const authDate = Number(params.get("auth_date") || 0);
+  const nowSeconds = Date.now() / 1000;
 
+  // Reject stale and implausibly future-dated Telegram init data.
   if (
-    !authDate ||
-    Math.abs(Date.now() / 1000 - authDate) > 86400
+    !Number.isSafeInteger(authDate) ||
+    authDate < 1 ||
+    authDate > nowSeconds + 30 ||
+    nowSeconds - authDate > 86400
   ) {
-    throw new Error("Telegram sessiyasi eskirgan. Mini App'ni qayta oching.");
+    throw new Error("Telegram sessiyasi eskirgan yoki noto'g'ri. Mini App'ni qayta oching.");
   }
 
   let user;
@@ -248,8 +252,24 @@ async function telegramUser(request, env) {
     throw new Error("Telegram foydalanuvchi ma'lumoti noto'g'ri.");
   }
 
-  if (!user || !user.id) {
+  const validTelegramId =
+    (typeof user?.id === "number" && Number.isSafeInteger(user.id) && user.id > 0) ||
+    (typeof user?.id === "string" && /^\\d{1,16}$/.test(user.id) &&
+      Number.isSafeInteger(Number(user.id)) && Number(user.id) > 0);
+  if (!user || typeof user !== "object" || Array.isArray(user) || !validTelegramId) {
     throw new Error("Telegram foydalanuvchisi aniqlanmadi.");
+  }
+
+  for (const [field, maxLength] of [
+    ["first_name", 256],
+    ["last_name", 256],
+    ["username", 64],
+    ["photo_url", 2048]
+  ]) {
+    if (user[field] !== undefined &&
+        (typeof user[field] !== "string" || user[field].length > maxLength)) {
+      throw new Error("Telegram foydalanuvchi ma'lumoti noto'g'ri.");
+    }
   }
 
   return user;
@@ -612,9 +632,17 @@ export default {
       // CREATE A BATTLEWORLD COUNTRY
       if (request.method === "POST" && url.pathname === "/countries") {
         const body = await request.json();
-        const name = String(body?.name || "").trim();
-        const continentId = Number(body?.continent_id);
-        const slug = String(body?.slug || name)
+        if (!body || typeof body !== "object" || Array.isArray(body) ||
+            typeof body.name !== "string" ||
+            typeof body.continent_id !== "number" ||
+            !Number.isSafeInteger(body.continent_id) || body.continent_id < 1 ||
+            (body.slug !== undefined && typeof body.slug !== "string") ||
+            (body.description !== undefined && typeof body.description !== "string")) {
+          return json({ error: "Davlat ma'lumotlari noto'g'ri." }, 400);
+        }
+        const name = body.name.trim();
+        const continentId = body.continent_id;
+        const slug = String(body.slug || name)
           .normalize("NFKD")
           .replace(/[\u0300-\u036f]/g, "")
           .toLowerCase()
@@ -662,8 +690,10 @@ export default {
             !Object.prototype.hasOwnProperty.call(body, "continent_id")) {
           return json({ error: "continent_id maydoni yuborilishi shart." }, 400);
         }
-        const continentId = body.continent_id === null || body.continent_id === ""
-          ? null : Number(body.continent_id);
+        if (body.continent_id !== null && typeof body.continent_id !== "number") {
+          return json({ error: "Qit'a ID raqam yoki null bo'lishi kerak." }, 400);
+        }
+        const continentId = body.continent_id;
         if (continentId !== null && (!Number.isSafeInteger(continentId) || continentId < 1)) {
           return json({ error: "Qit'a ID noto‘g‘ri." }, 400);
         }
