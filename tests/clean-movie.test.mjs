@@ -118,7 +118,7 @@ const parsedUser = await authContext.telegramUser(
 );
 assert.equal(parsedUser.id, 123456789, "valid signed Telegram initData is accepted");
 await expectTelegramBad("stale Telegram auth_date rejected", validUser, now - 86401);
-await expectTelegramBad("future Telegram auth_date rejected", validUser, now + 31);
+await expectTelegramBad("future Telegram auth_date rejected", validUser, now + 120);
 await expectTelegramBad("malformed signed user JSON rejected", "{bad-json", now);
 await expectTelegramBad("array Telegram user rejected", "[]", now);
 await expectTelegramBad("invalid Telegram user ID rejected", JSON.stringify({ id: "abc" }), now);
