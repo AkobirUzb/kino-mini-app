@@ -25,6 +25,44 @@ async function sha256(value) {
     .join("");
 }
 
+async function loginRateLimitKey(request) {
+  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  return sha256("kino-shari-admin-login:" + ip);
+}
+
+async function checkLoginBlock(env, key) {
+  const row = await env.DB.prepare(
+    "SELECT blocked_until FROM admin_login_attempts WHERE ip_hash = ?"
+  ).bind(key).first();
+  return !!(row?.blocked_until && Date.parse(row.blocked_until.replace(" ", "T") + "Z") > Date.now());
+}
+
+async function recordFailedLogin(env, key) {
+  await env.DB.prepare(`
+    INSERT INTO admin_login_attempts (ip_hash, attempts, window_started_at, blocked_until, updated_at)
+    VALUES (?, 1, datetime('now'), NULL, datetime('now'))
+    ON CONFLICT(ip_hash) DO UPDATE SET
+      attempts = CASE
+        WHEN window_started_at <= datetime('now', '-15 minutes') THEN 1
+        ELSE attempts + 1
+      END,
+      window_started_at = CASE
+        WHEN window_started_at <= datetime('now', '-15 minutes') THEN datetime('now')
+        ELSE window_started_at
+      END,
+      blocked_until = CASE
+        WHEN window_started_at <= datetime('now', '-15 minutes') THEN NULL
+        WHEN attempts + 1 >= 5 THEN datetime('now', '+15 minutes')
+        ELSE blocked_until
+      END,
+      updated_at = datetime('now')
+  `).bind(key).run();
+}
+
+async function clearLoginFailures(env, key) {
+  await env.DB.prepare("DELETE FROM admin_login_attempts WHERE ip_hash = ?").bind(key).run();
+}
+
 function cleanMovie(body) {
   const title = String(body.title || "").trim();
   const command = String(body.command || "").trim();
@@ -458,15 +496,27 @@ export default {
         request.method === "POST" &&
         url.pathname === "/admin/login"
       ) {
-        const body = await request.json();
+        const rateKey = await loginRateLimitKey(request);
+        if (await checkLoginBlock(env, rateKey)) {
+          return json({ error: "Juda ko‘p noto‘g‘ri urinish. 15 daqiqadan keyin qayta urinib ko‘ring." }, 429);
+        }
 
-        if (
-          !env.ADMIN_PASSWORD ||
-          body.password !== env.ADMIN_PASSWORD
-        ) {
+        let body;
+        try {
+          body = await request.json();
+        } catch {
+          return json({ error: "So‘rov formati noto‘g‘ri." }, 400);
+        }
+
+        if (!env.ADMIN_PASSWORD || typeof body?.password !== "string" || body.password !== env.ADMIN_PASSWORD) {
+          await recordFailedLogin(env, rateKey);
+          if (await checkLoginBlock(env, rateKey)) {
+            return json({ error: "Juda ko‘p noto‘g‘ri urinish. 15 daqiqadan keyin qayta urinib ko‘ring." }, 429);
+          }
           return json({ error: "Parol noto‘g‘ri." }, 401);
         }
 
+        await clearLoginFailures(env, rateKey);
         const token = crypto.randomUUID() + crypto.randomUUID();
         const tokenHash = await sha256(token);
 
@@ -875,9 +925,12 @@ export default {
         }, 409);
       }
 
-      return json({
-        error: error.message || "Server xatosi."
-      }, 400);
+      if (error.message === "Kino nomi va to‘g‘ri bot buyrug‘i shart.") {
+        return json({ error: error.message }, 400);
+      }
+
+      console.error("Kino Shari admin API internal error:", error);
+      return json({ error: "Serverda ichki xatolik yuz berdi. Keyinroq qayta urinib ko‘ring." }, 500);
     }
   }
 };
