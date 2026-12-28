@@ -808,6 +808,7 @@ function normalizeSearch(value){
   let text=String(value||"").toLowerCase().replace(/[а-яёқғҳўіъь]/g,ch=>cyrillic[ch]??ch);
   text=text.normalize("NFD").replace(/[\u0300-\u036f]/g,"");
   text=text.replace(/[’‘`´ʻʼ']/g,"").replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ");
+  text=text.split(" ").filter(word=>!["film","kino","movie","serial","seriali","multfilm","qahramon","nomi","uzbek","tilida","tarjima"].includes(word)).join(" ");
   return SEARCH_SYNONYMS[text]||text;
 }
 function editDistance(a,b){
