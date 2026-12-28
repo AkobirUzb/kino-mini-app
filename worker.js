@@ -382,9 +382,12 @@ export default {
           url.pathname === "/me/favorites"
         ) {
           const body = await request.json();
+          if (!body || typeof body !== "object" || Array.isArray(body)) {
+            return json({ error: "So‘rov ma’lumoti noto‘g‘ri." }, 400);
+          }
           const movieId = Number(body.movie_id);
 
-          if (!Number.isInteger(movieId) || movieId < 1) {
+          if (!Number.isSafeInteger(movieId) || movieId < 1) {
             return json({ error: "Kino ID noto'g'ri." }, 400);
           }
 
@@ -1007,10 +1010,6 @@ export default {
         return json({
           error: "Bu bot buyrug‘i allaqachon mavjud."
         }, 409);
-      }
-
-      if (error.message === "Kino nomi va to‘g‘ri bot buyrug‘i shart.") {
-        return json({ error: error.message }, 400);
       }
 
       console.error("Kino Shari admin API internal error:", error);
