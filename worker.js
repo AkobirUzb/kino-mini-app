@@ -63,6 +63,22 @@ async function clearLoginFailures(env, key) {
   await env.DB.prepare("DELETE FROM admin_login_attempts WHERE ip_hash = ?").bind(key).run();
 }
 
+async function recordApiError(env, request, error) {
+  try {
+    const url = new URL(request.url);
+    const segments = url.pathname.split("/").filter(Boolean);
+    if (segments.length > 1 && Number.isSafeInteger(Number(segments[1]))) {
+      segments[1] = ":id";
+    }
+    const route = (segments.length ? "/" + segments.slice(0, 2).join("/") : "/").slice(0, 120);
+    await env.DB.prepare(
+      "INSERT INTO api_error_events (method, route, error_type) VALUES (?, ?, ?)"
+    ).bind(request.method, route, String(error?.name || "Error").slice(0, 60)).run();
+  } catch (loggingError) {
+    console.error("Kino Shari error logging failed:", loggingError);
+  }
+}
+
 function cleanMovie(body) {
   const title = String(body.title || "").trim();
   const command = String(body.command || "").trim();
@@ -930,6 +946,7 @@ export default {
       }
 
       console.error("Kino Shari admin API internal error:", error);
+      await recordApiError(env, request, error);
       return json({ error: "Serverda ichki xatolik yuz berdi. Keyinroq qayta urinib ko‘ring." }, 500);
     }
   }
