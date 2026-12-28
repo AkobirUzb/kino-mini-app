@@ -780,7 +780,7 @@ function searchTermScore(term,query){
       if(q.length>=3&&word.startsWith(q)){best=Math.min(best,.12+(word.length-q.length)/Math.max(word.length,1)*.18);continue;}
       const distance=editDistance(q,word);
       const ratio=distance/Math.max(q.length,word.length,1);
-      if(distance<=(Math.max(q.length,word.length)>=8?2:1))best=Math.min(best,ratio);
+      if(distance<=(Math.max(q.length,word.length)>=5?2:1))best=Math.min(best,ratio);
     }
     return best;
   });
