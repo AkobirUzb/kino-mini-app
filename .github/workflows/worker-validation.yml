@@ -1,0 +1,20 @@
+name: Worker validation tests
+on:
+  push:
+    branches:
+      - audit/input-validation-hardening
+  pull_request:
+    branches:
+      - main
+jobs:
+  worker-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check Worker JavaScript syntax
+        run: node --input-type=module --check < worker.js
+      - name: Test movie input validation
+        run: node tests/clean-movie.test.mjs
