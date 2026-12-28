@@ -906,6 +906,11 @@ export default {
 
       if (match && request.method === "PUT") {
         const id = Number(match[1]);
+        if (!Number.isSafeInteger(id) || id < 1) {
+          return json({ error: "Kino ID noto‘g‘ri." }, 400);
+        }
+        const existing = await env.DB.prepare("SELECT id FROM movies WHERE id = ?").bind(id).first();
+        if (!existing) return json({ error: "Kino topilmadi." }, 404);
         const movie = cleanMovie(await request.json());
 
         await env.DB.prepare(
@@ -944,12 +949,13 @@ export default {
       }
 
       if (match && request.method === "DELETE") {
-        await env.DB.prepare(
-          "DELETE FROM movies WHERE id = ?"
-        )
-          .bind(Number(match[1]))
-          .run();
-
+        const id = Number(match[1]);
+        if (!Number.isSafeInteger(id) || id < 1) {
+          return json({ error: "Kino ID noto‘g‘ri." }, 400);
+        }
+        const existing = await env.DB.prepare("SELECT id FROM movies WHERE id = ?").bind(id).first();
+        if (!existing) return json({ error: "Kino topilmadi." }, 404);
+        await env.DB.prepare("DELETE FROM movies WHERE id = ?").bind(id).run();
         return json({ ok: true });
       }
 
