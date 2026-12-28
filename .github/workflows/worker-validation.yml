@@ -15,6 +15,8 @@ jobs:
         with:
           node-version: 22
       - name: Check Worker JavaScript syntax
-        run: node --input-type=module --check < worker.js
+        run: |
+          node --input-type=module --check < worker.js
+          node --input-type=module --check < cloudflare/qasoskorlar-bot-api.js
       - name: Test movie input validation
         run: node tests/clean-movie.test.mjs
