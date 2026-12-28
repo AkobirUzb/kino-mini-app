@@ -67,8 +67,7 @@ const SEARCH_ALIASES = {
   "what if":["what if","agar shunday bo'lsa","nima bo'lganda edi"],
   "thunderbolts":["momaqaldiroqlar","yangi qasoskorlar"],
   "spider verse":["olamlar aro","olamlar to'ri","o'rgimchak olami"],
-  "flash":["flash seriali","the flash","chaqmoq qahramon"]
-};
+  "flash":["flash seriali","the flash","chaqmoq qahramon"],
   "avengers":["qasoskorlar"],
   "avengers doomsday":["qasoskorlar 5 qiyomat kuni","qiyomat kuni"],
   "avengers age of ultron":["qasoskorlar 2 altron davri","altron davri"],
@@ -108,7 +107,8 @@ const SEARCH_ALIASES = {
   "black widow":["qora beva"],
   "the punisher":["jazolovchi"],
   "i am groot":["men grutman"],
-  "agents of shield":["qalqon agentlari"],
+  "agents of shield":["qalqon agentlari"]
+};
 const SEARCH_SYNONYMS = {
   "supermen":"superman","super man":"superman","spiderman":"spider man",
   "ironman":"iron man","batmen":"batman","betmen":"batman",
