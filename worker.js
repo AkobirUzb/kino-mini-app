@@ -125,6 +125,14 @@ function cleanMovie(body) {
       JSON.stringify(crop).length > 10000) {
     throw new Error("Crop sozlamalari noto‘g‘ri.");
   }
+  const cropZoom = crop.zoom === undefined ? 1 : Number(crop.zoom);
+  const cropX = crop.x === undefined ? 0 : Number(crop.x);
+  const cropY = crop.y === undefined ? 0 : Number(crop.y);
+  if (!Number.isFinite(cropZoom) || cropZoom < 1 || cropZoom > 3 ||
+      !Number.isFinite(cropX) || cropX < -100 || cropX > 100 ||
+      !Number.isFinite(cropY) || cropY < -100 || cropY > 100) {
+    throw new Error("Crop qiymatlari ruxsat etilgan oraliqda emas.");
+  }
   if (body.is_active !== undefined && ![0, 1, true, false].includes(body.is_active)) {
     throw new Error("Faollik qiymati noto‘g‘ri.");
   }
@@ -980,6 +988,7 @@ export default {
         "Saralash tartibi noto‘g‘ri.",
         "Banner koordinatalari noto‘g‘ri.",
         "Crop sozlamalari noto‘g‘ri.",
+        "Crop qiymatlari ruxsat etilgan oraliqda emas.",
         "Faollik qiymati noto‘g‘ri.",
         "Kino nomi va to‘g‘ri bot buyrug‘i shart."
       ].includes(error.message)) {
