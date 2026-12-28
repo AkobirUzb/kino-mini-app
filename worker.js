@@ -254,7 +254,7 @@ async function telegramUser(request, env) {
 
   const validTelegramId =
     (typeof user?.id === "number" && Number.isSafeInteger(user.id) && user.id > 0) ||
-    (typeof user?.id === "string" && /^\\d{1,16}$/.test(user.id) &&
+    (typeof user?.id === "string" && /^\d{1,16}$/.test(user.id) &&
       Number.isSafeInteger(Number(user.id)) && Number(user.id) > 0);
   if (!user || typeof user !== "object" || Array.isArray(user) || !validTelegramId) {
     throw new Error("Telegram foydalanuvchisi aniqlanmadi.");
