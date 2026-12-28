@@ -853,6 +853,7 @@ const telegramMovieLinks = {
   "Temir odam 2 / Iron-man 2": "https://t.me/c/5944608281/47/84",
   "Temir odam 3 / Iron-man 3": "https://t.me/c/5944608281/47/85",
   "Hulk": "https://t.me/c/5944608281/59/80",
+  "Flash seriali": "https://t.me/c/5944608281/897/899",
   "Incredible Hulk": "https://t.me/c/5944608281/59/81",
   "Men Grutman seriali": "https://t.me/c/5944608281/107/110",
   "Örgimchak odam mult-seriali (comic style 2025)": "https://t.me/c/5944608281/153/155",
