@@ -3,12 +3,26 @@ import fs from "node:fs";
 import vm from "node:vm";
 
 const source = fs.readFileSync(new URL("../worker.js", import.meta.url), "utf8");
-const start = source.indexOf("function cleanMovie(body) {");
+const start = source.indexOf("function isPositiveSafeInteger(value) {");
 const end = source.indexOf("\n\nasync function hmac", start);
-assert.ok(start >= 0 && end > start, "cleanMovie function boundaries must exist");
+assert.ok(start >= 0 && end > start, "validation function boundaries must exist");
 const context = {};
-vm.runInNewContext(source.slice(start, end) + "\nglobalThis.cleanMovie = cleanMovie;", context);
+vm.runInNewContext(
+  source.slice(start, end) +
+    "\nglobalThis.cleanMovie = cleanMovie; globalThis.isPositiveSafeInteger = isPositiveSafeInteger;",
+  context
+);
 const cleanMovie = context.cleanMovie;
+const isPositiveSafeInteger = context.isPositiveSafeInteger;
+
+assert.equal(isPositiveSafeInteger(1), true);
+assert.equal(isPositiveSafeInteger(9007199254740991), true);
+assert.equal(isPositiveSafeInteger(0), false);
+assert.equal(isPositiveSafeInteger(-1), false);
+assert.equal(isPositiveSafeInteger("1"), false);
+assert.equal(isPositiveSafeInteger(true), false);
+assert.equal(isPositiveSafeInteger(1.5), false);
+assert.equal(isPositiveSafeInteger(Number.MAX_SAFE_INTEGER + 1), false);
 
 const valid = {
   title: "Example Movie",
@@ -59,4 +73,4 @@ expectBad("crop x as null", { ...valid, crop_settings: { zoom: 2, x: null, y: 0 
 expectBad("crop y out of range", { ...valid, crop_settings: { zoom: 2, x: 0, y: 101 } });
 expectBad("active flag invalid", { ...valid, is_active: "yes" });
 
-console.log("cleanMovie tests: 29 passed, 0 failed");
+console.log("validation tests: 37 passed, 0 failed");
