@@ -749,9 +749,14 @@ function rankSearchResults(items,query){
 function updateSearchHint(query,visible,candidates){
   let hint=document.querySelector("#searchHint");if(!hint)return;
   if(!query){hint.textContent="";hint.hidden=true;return;}
-  if(visible.length){hint.textContent=visible.length===1?"1 ta mos natija":visible.length+" ta mos natija";hint.hidden=false;return;}
+  if(visible.length){
+    const suggested=visible[0],exactTitle=normalizeSearch(suggested.title||"")===query;
+    if(!exactTitle){hint.textContent="Siz “"+suggested.title+"”ni nazarda tutdingizmi?";hint.onclick=()=>{searchInput.value=suggested.title;addMovieTiles()};hint.style.cursor="pointer";}
+    else{hint.textContent=visible.length===1?"1 ta mos natija":visible.length+" ta mos natija";hint.onclick=null;hint.style.cursor="default";}
+    hint.hidden=false;return;
+  }
   hint.textContent=candidates.length?"Mos kino topilmadi. Boshqacha yozib ko‘ring.":"Bu davlatda hozircha kino yo‘q.";
-  hint.hidden=false;
+  hint.onclick=null;hint.style.cursor="default";hint.hidden=false;
 }
 function addMovieTiles(){
   movieMeshes.forEach(m=>{globe.remove(m);m.material.map?.dispose();m.material.dispose();m.geometry.dispose()});movieMeshes.length=0;
