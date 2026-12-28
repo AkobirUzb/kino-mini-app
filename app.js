@@ -76,7 +76,7 @@ const SEARCH_SYNONYMS = {
   "orgimchak odam":"spider man","urgimchak odam":"spider man",
   "temir odam":"iron man","kapitan amerika":"captain america",
   "qora pantera":"black panther","qora beva":"black widow",
-  "qasoskorlar":"avengers","dedpul":"deadpool","rosomaxa":"wolverine",
+  "dedpul":"deadpool","rosomaxa":"wolverine",
   "arvoh poygachi":"ghost rider","chumoli odam":"ant man","qalqon agentlari":"agents of shield",
   "grutman":"i am groot","x odamlar":"x men","iks odamlar":"x men","kapitan marvel":"captain marvel",
   "vakanda":"wakanda","jazolovchi":"punisher","bleyd":"blade","momaqaldiroqlar":"thunderbolts"
@@ -811,10 +811,12 @@ function rankSearchResults(items,query){
   if(!query)return items;
   if(query.length<2)return items.filter(movie=>movieSearchTerms(movie).includes(query));
   return items.map((movie,index)=>{
+    const title=normalizeSearch(movie.title||"");
+    const exactTitle=title===query;
     const score=Math.min(...movieSearchTerms(movie).map(term=>searchTermScore(term,query)));
-    return {movie,score,index};
+    return {movie,score,exactTitle,index};
   }).filter(item=>item.score<=.34)
-    .sort((a,b)=>a.score-b.score||a.index-b.index)
+    .sort((a,b)=>Number(b.exactTitle)-Number(a.exactTitle)||a.score-b.score||a.index-b.index)
     .slice(0,12).map(item=>item.movie);
 }
 function updateSearchHint(query,visible,candidates){
