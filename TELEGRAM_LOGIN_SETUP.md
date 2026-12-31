@@ -1,6 +1,6 @@
 # MOVIE BATTLEWORLD — Telegram Login setup
 
-Desktop login uses Telegram OpenID Connect (Authorization Code + PKCE). It requests `openid profile telegram:bot_access`: the last scope asks Telegram to let the bot send requested movie videos directly to the user after authorization. Telegram shows this permission in its consent screen. The existing Telegram Mini App initData flow remains unchanged.
+Desktop login uses Telegram OpenID Connect (Authorization Code + PKCE) and requests only the user's basic profile. The existing Telegram Mini App initData flow remains unchanged.
 
 ## 1. Apply the D1 migration
 
@@ -33,4 +33,4 @@ Deploy the updated worker.js to the existing kino-shari-admin-api Worker after t
 4. Add/remove a favorite, refresh the page, then log out.
 5. Open the same Mini App inside Telegram and confirm the original initData login still works.
 
-The browser session token is returned in the URL fragment, stored only in sessionStorage, hashed in D1, and expires after 12 hours. The OIDC ID token signature, issuer, audience, expiry, issued-at time, and nonce are verified server-side. No phone-number permission is requested. The bot-messaging permission is requested because browser users need the bot to deliver videos to their Telegram chat.
+The browser session token is returned in the URL fragment, stored only in sessionStorage, hashed in D1, and expires after 12 hours. The OIDC ID token signature, issuer, audience, expiry, issued-at time, and nonce are verified server-side. No phone-number or bot-messaging permissions are requested. Browser login supports the profile and favorites features; the existing Mini App video-delivery path is left unchanged.
