@@ -1296,7 +1296,7 @@ watchButton.addEventListener("click",async event=>{
   try{
     const response=await fetch("https://qasoskorlar-bot-api.akobir-orolov2010.workers.dev/watch",{
       method:"POST",
-      headers:{"Content-Type":"application/json","X-Telegram-Init-Data":initData},
+      headers:getUserAuthHeaders({"Content-Type":"application/json"}),
       body:JSON.stringify({command:selectedMesh.command})
     });
     const data=await response.json();
