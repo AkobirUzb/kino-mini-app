@@ -96,11 +96,37 @@ try {
     if (!appSource.includes(invariant)) throw new Error(`Missing cosmic LOD invariant: ${invariant}`);
   }
 
+  // Browser requestAnimationFrame timing diagnostic; this is not physical-device GPU FPS.
+  const frameMetrics = await page.evaluate(async () => {
+    const intervals = [];
+    let previous = 0;
+    await new Promise(resolveSample => {
+      const start = performance.now();
+      function sample(now) {
+        if (previous) intervals.push(now - previous);
+        previous = now;
+        if (now - start < 3000) requestAnimationFrame(sample);
+        else resolveSample();
+      }
+      requestAnimationFrame(sample);
+    });
+    const sorted = [...intervals].sort((a, b) => a - b);
+    const median = sorted.length ? sorted[Math.floor(sorted.length / 2)] : 0;
+    const slowFrames = intervals.filter(ms => ms > 33.3).length;
+    return {
+      samples: intervals.length,
+      medianFrameMs: Number(median.toFixed(2)),
+      medianFps: median ? Number((1000 / median).toFixed(1)) : 0,
+      slowFrameShare: Number((slowFrames / Math.max(intervals.length, 1) * 100).toFixed(1))
+    };
+  });
+
   if (pageErrors.length || consoleErrors.length) {
     throw new Error(JSON.stringify({ pageErrors, consoleErrors }, null, 2));
   }
   console.log("PASS: page boot, WebGL drawing buffer, and menu open/close.");
   console.log(JSON.stringify(graphics));
+  console.log("FRAME METRICS (browser RAF, not device GPU FPS)", JSON.stringify(frameMetrics));
 } finally {
   await browser.close();
   await new Promise(resolveClose => server.close(resolveClose));
