@@ -73,9 +73,9 @@ try {
   if (!(await page.locator("body").evaluate(el => el.classList.contains("menu-open")))) {
     throw new Error("Menu did not open.");
   }
-  await page.locator("#menuButton").click();
+  await page.keyboard.press("Escape");
   if (await page.locator("body").evaluate(el => el.classList.contains("menu-open"))) {
-    throw new Error("Menu did not close.");
+    throw new Error("Menu did not close with Escape.");
   }
 
   if (pageErrors.length || consoleErrors.length) {
