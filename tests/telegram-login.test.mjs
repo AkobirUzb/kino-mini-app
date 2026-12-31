@@ -15,7 +15,7 @@ const DB = {
       bind(...args) { values = args; return this; },
       async first() {
         queries.push({ sql, values, method: "first" });
-        if (sql.includes("FROM telegram_login_states")) return states.get(values[0]) || null;
+        if (sql.includes("DELETE FROM telegram_login_states") && sql.includes("RETURNING")) { const state = states.get(values[0]); states.delete(values[0]); return state || null; }
         if (sql.includes("FROM user_sessions")) {
           const session = sessions.get(values[0]);
           return session ? { telegram_id: session.telegram_id } : null;
@@ -110,7 +110,7 @@ assert.equal(authUrl.origin, "https://oauth.telegram.org");
 assert.equal(authUrl.pathname, "/auth");
 assert.equal(authUrl.searchParams.get("client_id"), "test-client-id");
 assert.equal(authUrl.searchParams.get("redirect_uri"), "https://kino-shari-admin-api.akobir-orolov2010.workers.dev/auth/telegram/callback");
-assert.equal(authUrl.searchParams.get("scope"), "openid profile");
+assert.equal(authUrl.searchParams.get("scope"), "openid profile telegram:bot_access");
 assert.equal(authUrl.searchParams.get("code_challenge_method"), "S256");
 assert.ok(authUrl.searchParams.get("code_challenge"));
 assert.ok(authUrl.searchParams.get("state"));
