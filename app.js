@@ -578,7 +578,7 @@ function addAtmosphere(parent,radius,color,opacity=.22){
   const material=new THREE.ShaderMaterial({
     uniforms:{uAtmosphereColor:{value:new THREE.Color(color)},uAtmosphereOpacity:{value:opacity}},
     vertexShader:"varying vec3 vAtmosphereNormal; varying vec3 vAtmosphereView; void main(){vec4 mvPosition=modelViewMatrix*vec4(position,1.0);vAtmosphereNormal=normalize(normalMatrix*normal);vAtmosphereView=-mvPosition.xyz;gl_Position=projectionMatrix*mvPosition;}",
-    fragmentShader:"uniform vec3 uAtmosphereColor; uniform float uAtmosphereOpacity; varying vec3 vAtmosphereNormal; varying vec3 vAtmosphereView; void main(){float facing=abs(dot(normalize(vAtmosphereNormal),normalize(vAtmosphereView)));float rim=pow(1.0-clamp(facing,0.0,1.0),2.45);float alpha=clamp(rim*uAtmosphereOpacity*1.65,0.0,.72);gl_FragColor=vec4(uAtmosphereColor,alpha);#include <tonemapping_fragment> #include <colorspace_fragment>}",
+    fragmentShader:"uniform vec3 uAtmosphereColor; uniform float uAtmosphereOpacity; varying vec3 vAtmosphereNormal; varying vec3 vAtmosphereView; void main(){float facing=abs(dot(normalize(vAtmosphereNormal),normalize(vAtmosphereView)));float rim=pow(1.0-clamp(facing,0.0,1.0),2.45);float alpha=clamp(rim*uAtmosphereOpacity*1.65,0.0,.72);gl_FragColor=vec4(uAtmosphereColor,alpha);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>}",
     transparent:true,side:THREE.BackSide,blending:THREE.AdditiveBlending,depthWrite:false,depthTest:true
   });
   const glow=new THREE.Mesh(new THREE.SphereGeometry(radius*1.045,64,48),material);
