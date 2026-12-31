@@ -20,6 +20,39 @@ const profileUsername = document.querySelector("#profileUsername");
 const profileAvatar = document.querySelector("#profileAvatar");
 const favoriteList = document.querySelector("#favoriteList");
 const favoriteButton = document.querySelector("#favoriteButton");
+const loginButton = document.querySelector("#loginButton");
+const logoutButton = document.querySelector("#logoutButton");
+const LOGIN_TOKEN_KEY = "movieBattleworldSession";
+let webSessionToken = "";
+try {
+  const loginFragment = new URLSearchParams(window.location.hash.slice(1));
+  const incomingToken = loginFragment.get("telegram_login") || "";
+  if (/^[A-Za-z0-9_-]{32,128}$/.test(incomingToken)) {
+    sessionStorage.setItem(LOGIN_TOKEN_KEY, incomingToken);
+    webSessionToken = incomingToken;
+    history.replaceState(null, "", window.location.pathname + window.location.search);
+  } else {
+    webSessionToken = sessionStorage.getItem(LOGIN_TOKEN_KEY) || "";
+  }
+} catch { webSessionToken = ""; }
+function hasUserAuth() {
+  return Boolean(window.Telegram?.WebApp?.initData || webSessionToken);
+}
+function getUserAuthHeaders(extra = {}) {
+  const headers = { ...extra };
+  const initData = window.Telegram?.WebApp?.initData || "";
+  if (initData) headers["X-Telegram-Init-Data"] = initData;
+  else if (webSessionToken) headers.Authorization = "Bearer " + webSessionToken;
+  return headers;
+}
+function syncLoginButton() {
+  if (!loginButton) return;
+  loginButton.hidden = Boolean(window.Telegram?.WebApp?.initData || webSessionToken);
+}
+function beginTelegramLogin() {
+  window.location.href = "https://kino-shari-admin-api.akobir-orolov2010.workers.dev/auth/telegram/start";
+}
+
 
 let movies = [];
 let battleworldContinents = [];
@@ -1105,7 +1138,7 @@ function animate(){
 function openMovie(movie){
   selectedMesh=movie;
   favoriteButton.textContent=favorites.some(x=>x.id===movie.id)?"♥ Sevimlilardan olib tashlash":"♡ Sevimlilarga qo‘shish";
-  favoriteButton.disabled=!window.Telegram?.WebApp?.initData;
+  favoriteButton.disabled=!hasUserAuth();
   detailTitle.textContent=movie.title;
   detailCategory.textContent=movie.category||"KINO";
   const posterUrl=String(movie.poster_url||"").trim();
@@ -1201,7 +1234,7 @@ watchButton.addEventListener("click",async event=>{
   event.preventDefault();
   if(!selectedMesh?.command||watchButton.classList.contains("disabled"))return;
   const initData=window.Telegram?.WebApp?.initData||"";
-  if(!initData){alert("Mini App’ni Telegram bot ichidan oching.");return}
+  if(!hasUserAuth()){beginTelegramLogin();return}
   // Venom videolari yopiq Telegram guruhidagi xabarlarda turadi.
   // Bu yo‘l 3 GB fayllarni Worker orqali yuklab/yuborishni chetlab, Telegram xabarini ochadi.
   if(selectedMesh.command==="/venom"){
@@ -1257,6 +1290,7 @@ watchButton.addEventListener("click",async event=>{
     else window.location.href=groupLink;
     return;
   }
+  if(!initData && webSessionToken){alert("Bu kino uchun hali guruh havolasi ulanmagan. Hozircha uni Telegram Mini App ichida tomosha qiling.");return;}
   watchButton.textContent="YUBORILMOQDA…";
   watchButton.classList.add("disabled");
   try{
@@ -1277,12 +1311,12 @@ watchButton.addEventListener("click",async event=>{
 });
 
 favoriteButton.addEventListener("click",async()=>{
-  if(!selectedMesh?.id||!window.Telegram?.WebApp?.initData)return;
+  if(!selectedMesh?.id||!hasUserAuth())return;
   const exists=favorites.some(x=>x.id===selectedMesh.id);
   try{
     const response=await fetch("https://kino-shari-admin-api.akobir-orolov2010.workers.dev/me/favorites"+(exists?"/"+selectedMesh.id:""),{
       method:exists?"DELETE":"POST",
-      headers:{"Content-Type":"application/json","X-Telegram-Init-Data":window.Telegram.WebApp.initData},
+      headers:getUserAuthHeaders({"Content-Type":"application/json"}),
       body:exists?undefined:JSON.stringify({movie_id:selectedMesh.id})
     });
     const data=await response.json();if(!response.ok)throw new Error(data.error||"Saqlashda xatolik");
@@ -1291,10 +1325,9 @@ favoriteButton.addEventListener("click",async()=>{
   }catch(error){alert(error.message)}
 });
 async function loadProfile(){
-  const initData=window.Telegram?.WebApp?.initData||"";
-  if(!initData){profileName.textContent="Telegram ichida oching";profileUsername.textContent="Profil uchun bot orqali kirish kerak.";favoriteList.innerHTML="";return}
+  if(!hasUserAuth()){profileName.textContent="Telegram bilan kiring";profileUsername.textContent="Brauzerda profil va sevimlilar uchun kirish talab qilinadi.";favoriteList.innerHTML="";if(logoutButton)logoutButton.hidden=true;return}
   try{
-    const response=await fetch("https://kino-shari-admin-api.akobir-orolov2010.workers.dev/me",{headers:{"X-Telegram-Init-Data":initData},cache:"no-store"});
+    const response=await fetch("https://kino-shari-admin-api.akobir-orolov2010.workers.dev/me",{headers:getUserAuthHeaders(),cache:"no-store"});
     const data=await response.json();if(!response.ok)throw new Error(data.error||"Profil yuklanmadi");
     currentUser=data.user;favorites=data.favorites||[];
     profileName.textContent=[currentUser.first_name,currentUser.last_name].filter(Boolean).join(" ")||"Telegram foydalanuvchisi";
@@ -1302,7 +1335,9 @@ async function loadProfile(){
     profileAvatar.innerHTML="";
     if(currentUser.photo_url){const img=document.createElement("img");img.src=currentUser.photo_url;img.alt="";profileAvatar.appendChild(img)}else profileAvatar.textContent=(currentUser.first_name||"K").slice(0,1).toUpperCase();
     renderFavorites();
-  }catch(error){profileName.textContent="Profil yuklanmadi";profileUsername.textContent=error.message}
+    if(logoutButton)logoutButton.hidden=!webSessionToken;
+    syncLoginButton();
+  }catch(error){if(webSessionToken){webSessionToken="";try{sessionStorage.removeItem(LOGIN_TOKEN_KEY)}catch{}syncLoginButton();}if(logoutButton)logoutButton.hidden=true;profileName.textContent="Profil yuklanmadi";profileUsername.textContent=error.message}
 }
 function renderFavorites(){
   favoriteList.innerHTML="";
@@ -1315,6 +1350,36 @@ function renderFavorites(){
   });
 }
 profileButton.addEventListener("click",()=>{profilePanel.hidden=!profilePanel.hidden;if(!profilePanel.hidden)loadProfile()});
+loginButton?.addEventListener("click", beginTelegramLogin);
+logoutButton?.addEventListener("click", async () => {
+  if (webSessionToken) {
+    try {
+      await fetch("https://kino-shari-admin-api.akobir-orolov2010.workers.dev/auth/telegram/logout", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + webSessionToken }
+      });
+    } catch {}
+  }
+  webSessionToken = "";
+  try { sessionStorage.removeItem(LOGIN_TOKEN_KEY); } catch {}
+  favorites = [];
+  currentUser = null;
+  syncLoginButton();
+  await loadProfile();
+});
+syncLoginButton();
+const loginError = new URLSearchParams(window.location.search).get("telegram_login_error");
+if (loginError && loginButton) {
+  const messages = {
+    not_configured: "Login hali sozlanmagan",
+    denied: "Kirish bekor qilindi",
+    invalid_response: "Login javobi noto‘g‘ri",
+    expired: "Login muddati tugadi",
+    login_failed: "Kirish amalga oshmadi"
+  };
+  loginButton.title = messages[loginError] || "Telegram orqali qayta urinib ko‘ring";
+}
+
 function closeMovie(){detailBackdrop.classList.remove("open")}
 function renderCategories(){
   categoryList.innerHTML="";
