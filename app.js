@@ -1328,7 +1328,7 @@ async function loadProfile(){
   if(!hasUserAuth()){profileName.textContent="Telegram bilan kiring";profileUsername.textContent="Brauzerda profil va sevimlilar uchun kirish talab qilinadi.";favoriteList.innerHTML="";if(logoutButton)logoutButton.hidden=true;return}
   try{
     const response=await fetch("https://kino-shari-admin-api.akobir-orolov2010.workers.dev/me",{headers:getUserAuthHeaders(),cache:"no-store"});
-    const data=await response.json();if(!response.ok)throw new Error(data.error||"Profil yuklanmadi");
+    const data=await response.json();if(response.status===401){const authError=new Error(data.error||"Telegram sessiyasi eskirgan.");authError.authExpired=true;throw authError}if(!response.ok)throw new Error(data.error||"Profil yuklanmadi");
     currentUser=data.user;favorites=data.favorites||[];
     profileName.textContent=[currentUser.first_name,currentUser.last_name].filter(Boolean).join(" ")||"Telegram foydalanuvchisi";
     profileUsername.textContent=currentUser.username?"@"+currentUser.username:"Telegram profili";
@@ -1337,7 +1337,7 @@ async function loadProfile(){
     renderFavorites();
     if(logoutButton)logoutButton.hidden=!webSessionToken;
     syncLoginButton();
-  }catch(error){if(webSessionToken){webSessionToken="";try{sessionStorage.removeItem(LOGIN_TOKEN_KEY)}catch{}syncLoginButton();}if(logoutButton)logoutButton.hidden=true;profileName.textContent="Profil yuklanmadi";profileUsername.textContent=error.message}
+  }catch(error){if(webSessionToken&&error.authExpired){webSessionToken="";try{sessionStorage.removeItem(LOGIN_TOKEN_KEY)}catch{}syncLoginButton();}if(logoutButton)logoutButton.hidden=true;profileName.textContent="Profil yuklanmadi";profileUsername.textContent=error.message}
 }
 function renderFavorites(){
   favoriteList.innerHTML="";
@@ -1368,6 +1368,7 @@ logoutButton?.addEventListener("click", async () => {
   await loadProfile();
 });
 syncLoginButton();
+if(webSessionToken)loadProfile();
 const loginError = new URLSearchParams(window.location.search).get("telegram_login_error");
 if (loginError && loginButton) {
   const messages = {
