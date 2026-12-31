@@ -1,0 +1,87 @@
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { extname, resolve, sep } from "node:path";
+import { chromium } from "playwright";
+
+const root = process.cwd();
+const mime = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".css": "text/css" };
+const server = createServer(async (req, res) => {
+  try {
+    const pathname = decodeURIComponent(new URL(req.url, "http://127.0.0.1").pathname);
+    const relative = pathname === "/" ? "index.html" : pathname.slice(1);
+    const file = resolve(root, relative);
+    if (file !== root && !file.startsWith(root + sep)) {
+      res.writeHead(403).end("Forbidden");
+      return;
+    }
+    const body = await readFile(file);
+    res.writeHead(200, { "content-type": mime[extname(file)] || "application/octet-stream" });
+    res.end(body);
+  } catch {
+    res.writeHead(404).end("Not found");
+  }
+});
+await new Promise((resolveListen) => server.listen(4173, "127.0.0.1", resolveListen));
+
+const browser = await chromium.launch({
+  headless: true,
+  args: ["--enable-webgl", "--ignore-gpu-blocklist", "--use-gl=angle", "--use-angle=swiftshader"]
+});
+const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+const pageErrors = [];
+const consoleErrors = [];
+page.on("pageerror", error => pageErrors.push(error.message));
+page.on("console", message => {
+  if (message.type() === "error") consoleErrors.push(message.text());
+});
+
+try {
+  await page.route("https://kino-shari-admin-api.akobir-orolov2010.workers.dev/**", async route => {
+    const path = new URL(route.request().url()).pathname;
+    const payload = path === "/movies"
+      ? { movies: [{ id: 1, title: "Smoke Test Movie", command: "/smoke_test", category: "Marvel", country_ids: [] }] }
+      : path === "/planets"
+        ? { planets: [] }
+        : path === "/continents"
+          ? { continents: ["Disney", "Skydance", "Universal", "Sony", "Amazon", "Netflix", "Anime", "Other"].map((name, index) => ({ id: index + 1, name, slug: name.toLowerCase(), sort_order: index })) }
+          : { error: "Unexpected test endpoint" };
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(payload) });
+  });
+
+  await page.goto("http://127.0.0.1:4173/", { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => {
+    const canvas = document.querySelector("#stage canvas");
+    return !!canvas && canvas.width > 0 && canvas.height > 0;
+  }, null, { timeout: 30000 });
+
+  const graphics = await page.locator("#stage canvas").evaluate(canvas => {
+    const gl = canvas.getContext("webgl2") || canvas.getContext("webgl");
+    return {
+      width: canvas.width,
+      height: canvas.height,
+      context: gl ? gl.getParameter(gl.VERSION) : null,
+      drawingBuffer: gl ? [gl.drawingBufferWidth, gl.drawingBufferHeight] : null
+    };
+  });
+  if (!graphics.context || !graphics.drawingBuffer?.[0] || !graphics.drawingBuffer?.[1]) {
+    throw new Error("WebGL renderer did not initialize a drawing buffer.");
+  }
+
+  await page.locator("#menuButton").click();
+  if (!(await page.locator("body").evaluate(el => el.classList.contains("menu-open")))) {
+    throw new Error("Menu did not open.");
+  }
+  await page.locator("#menuButton").click();
+  if (await page.locator("body").evaluate(el => el.classList.contains("menu-open"))) {
+    throw new Error("Menu did not close.");
+  }
+
+  if (pageErrors.length || consoleErrors.length) {
+    throw new Error(JSON.stringify({ pageErrors, consoleErrors }, null, 2));
+  }
+  console.log("PASS: page boot, WebGL drawing buffer, and menu open/close.");
+  console.log(JSON.stringify(graphics));
+} finally {
+  await browser.close();
+  await new Promise(resolveClose => server.close(resolveClose));
+}
