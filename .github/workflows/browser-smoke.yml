@@ -36,3 +36,13 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Run browser smoke test
         run: node tests/browser-smoke.mjs
+      - name: Upload visual smoke screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cosmic-visual-smoke
+          path: |
+            cosmic-desktop.png
+            cosmic-mobile.png
+          if-no-files-found: ignore
+          retention-days: 1
