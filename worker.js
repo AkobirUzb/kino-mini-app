@@ -358,7 +358,7 @@ async function telegramLoginStart(env) {
   authUrl.searchParams.set("client_id", String(clientId));
   authUrl.searchParams.set("redirect_uri", TELEGRAM_OIDC_REDIRECT_URI);
   authUrl.searchParams.set("response_type", "code");
-  authUrl.searchParams.set("scope", "openid profile telegram:bot_access");
+  authUrl.searchParams.set("scope", "openid profile");
   authUrl.searchParams.set("state", state);
   authUrl.searchParams.set("nonce", nonce);
   authUrl.searchParams.set("code_challenge", challenge);
