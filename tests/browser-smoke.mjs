@@ -41,9 +41,13 @@ try {
   await page.route("https://kino-shari-admin-api.akobir-orolov2010.workers.dev/**", async route => {
     const path = new URL(route.request().url()).pathname;
     const payload = path === "/movies"
-      ? { movies: [{ id: 1, title: "Smoke Test Movie", command: "/smoke_test", category: "Marvel", country_ids: [] }] }
+      ? { movies: [
+          { id: 1, title: "Smoke Test Movie", command: "/smoke_test", category: "Marvel", country_ids: [1], planet_slug: "marvel", globe_position: { x: 0, y: 0, z: 1 } },
+          { id: 2, title: "Cosmic Test", command: "/cosmic_test", category: "Marvel", country_ids: [1], planet_slug: "marvel", globe_position: { x: 0.28, y: 0.12, z: 0.95 } },
+          { id: 3, title: "Battleworld Test", command: "/battleworld_test", category: "Marvel", country_ids: [1], planet_slug: "marvel", globe_position: { x: -0.28, y: 0.12, z: 0.95 } }
+        ] }
       : path === "/planets"
-        ? { planets: [] }
+        ? { planets: [{ id: 1, name: "Marvel", slug: "marvel", continent_id: 1, planet_type: "country", sort_order: 1, movie_ids: [1, 2, 3] }] }
         : path === "/continents"
           ? { continents: ["Disney", "Skydance", "Universal", "Sony", "Amazon", "Netflix", "Anime", "Other"].map((name, index) => ({ id: index + 1, name, slug: name.toLowerCase(), sort_order: index })) }
           : { error: "Unexpected test endpoint" };
@@ -133,9 +137,13 @@ try {
   await mobilePage.route("https://kino-shari-admin-api.akobir-orolov2010.workers.dev/**", async route => {
     const path = new URL(route.request().url()).pathname;
     const payload = path === "/movies"
-      ? { movies: [{ id: 1, title: "Smoke Test Movie", command: "/smoke_test", category: "Marvel", country_ids: [] }] }
+      ? { movies: [
+          { id: 1, title: "Smoke Test Movie", command: "/smoke_test", category: "Marvel", country_ids: [1], planet_slug: "marvel", globe_position: { x: 0, y: 0, z: 1 } },
+          { id: 2, title: "Cosmic Test", command: "/cosmic_test", category: "Marvel", country_ids: [1], planet_slug: "marvel", globe_position: { x: 0.28, y: 0.12, z: 0.95 } },
+          { id: 3, title: "Battleworld Test", command: "/battleworld_test", category: "Marvel", country_ids: [1], planet_slug: "marvel", globe_position: { x: -0.28, y: 0.12, z: 0.95 } }
+        ] }
       : path === "/planets"
-        ? { planets: [] }
+        ? { planets: [{ id: 1, name: "Marvel", slug: "marvel", continent_id: 1, planet_type: "country", sort_order: 1, movie_ids: [1, 2, 3] }] }
         : path === "/continents"
           ? { continents: ["Disney", "Skydance", "Universal", "Sony", "Amazon", "Netflix", "Anime", "Other"].map((name, index) => ({ id: index + 1, name, slug: name.toLowerCase(), sort_order: index })) }
           : { error: "Unexpected test endpoint" };
