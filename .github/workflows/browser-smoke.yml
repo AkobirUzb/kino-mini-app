@@ -1,6 +1,15 @@
 name: Browser smoke test
 
 on:
+  push:
+    branches:
+      - "test/browser-smoke-check"
+    paths:
+      - "app.js"
+      - "index.html"
+      - "movies.json"
+      - "tests/**"
+      - ".github/workflows/browser-smoke.yml"
   pull_request:
     paths:
       - "app.js"
