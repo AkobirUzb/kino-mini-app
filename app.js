@@ -1324,6 +1324,7 @@ watchButton.addEventListener("click",async event=>{
     else window.location.href=target;
     return;
   }
+  if(!initData && webSessionToken){alert("Brauzerda video yuborish yoqilmagan. Ruxsat etilgan tomosha havolasidan foydalaning.");return;}
   const groupLink=telegramMovieLinks[selectedMesh.title];
   if(groupLink){
     const tg=window.Telegram?.WebApp;
