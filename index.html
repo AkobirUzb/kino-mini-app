@@ -15,6 +15,7 @@
     .vignette{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 48%,transparent 35%,rgba(3,6,13,.22) 72%,rgba(3,6,13,.72) 120%)}
     .menu-button{position:fixed;z-index:5;top:max(16px,env(safe-area-inset-top));left:16px;width:48px;height:48px;border:1px solid var(--line);border-radius:15px;background:rgba(13,20,35,.78);backdrop-filter:blur(18px);display:grid;place-content:center;gap:5px;cursor:pointer}
     .menu-button span{display:block;width:20px;height:2px;border-radius:2px;background:#f1f5ff}
+    .login-button{position:fixed;z-index:6;top:max(20px,env(safe-area-inset-top));right:22px;border:1px solid rgba(130,184,255,.38);border-radius:13px;padding:12px 16px;background:rgba(16,31,52,.9);backdrop-filter:blur(16px);color:#eef5ff;font-size:13px;font-weight:700;cursor:pointer}.login-button[hidden]{display:none}.login-button:hover{background:rgba(40,70,110,.96)}
     .hint{position:fixed;z-index:2;left:50%;bottom:max(22px,env(safe-area-inset-bottom));transform:translateX(-50%);padding:10px 15px;border:1px solid var(--line);border-radius:999px;background:rgba(10,16,29,.68);backdrop-filter:blur(14px);font-size:12px;letter-spacing:.02em;color:#b8c5d9;white-space:nowrap;pointer-events:none;transition:opacity .5s}
     .zoom-control{position:fixed;z-index:4;right:22px;bottom:max(18px,env(safe-area-inset-bottom));display:flex;align-items:center;gap:10px;min-width:270px;padding:9px 12px;border:1px solid var(--line);border-radius:14px;background:rgba(10,16,29,.82);backdrop-filter:blur(16px);box-shadow:0 8px 30px #0005;color:#dce7fa}
     .zoom-control button{width:25px;height:25px;border:0;border-radius:7px;background:rgba(255,255,255,.08);color:#fff;font-size:18px;line-height:1;cursor:pointer}
@@ -36,12 +37,14 @@
     .detail-kicker{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:#8fbaff}.detail h2{font-size:27px;line-height:1.12;margin:10px 0}.detail p{font-size:13px;line-height:1.6;color:#aab7cb;margin:0 0 20px}.detail-actions{display:flex;gap:9px}.detail button{border:1px solid var(--line);border-radius:12px;padding:12px 15px;color:white;background:#1a2a43;font-weight:650;cursor:pointer}.detail button.primary,.detail-actions a.primary{background:#dceaff;color:#101a2b;border-color:#dceaff}.detail-actions a{display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:12px;padding:12px 15px;font-weight:650;text-decoration:none}.detail-actions a.disabled{opacity:.45;pointer-events:none}.detail button:disabled{opacity:.45;cursor:not-allowed}
     .close-detail{float:right;background:transparent!important;padding:6px 9px!important}
     @media(min-width:700px){.menu-button{left:24px;top:24px}.hint{bottom:28px}}
+    @media(max-width:699px){.login-button{top:max(16px,env(safe-area-inset-top));right:14px;padding:10px 12px;font-size:12px}}
   </style>
 </head>
 <body>
-  <div id="stage" aria-label="Aylantiriladigan 3D kino shari"></div>
+  <div id="stage" aria-label="Aylantiriladigan 3D MOVIE BATTLEWORLD"></div>
   <div class="vignette"></div>
   <button class="menu-button" id="menuButton" aria-label="Menyuni ochish" aria-expanded="false"><span></span><span></span><span></span></button>
+  <button class="login-button" id="loginButton" type="button">Telegram bilan kirish</button>
   <div class="hint" id="hint">Sharni aylantiring · yaqinlashtirish uchun pinch yoki scroll</div>
   <div class="zoom-control" role="group" aria-label="Zoom boshqaruvi">
     <button id="zoomOut" type="button" aria-label="Uzoqlashtirish">−</button>
@@ -51,9 +54,9 @@
   </div>
   <div class="drawer-backdrop" id="drawerBackdrop"></div>
   <aside class="drawer" aria-label="Kino kategoriyalari">
-    <h1>Kino shari</h1><p>Tomosha qilish uchun olamni kashf eting.</p>
+    <h1>MOVIE BATTLEWORLD</h1><p>Tomosha qilish uchun olamni kashf eting.</p>
     <button class="profile-open" id="profileButton"><span class="profile-avatar" id="profileAvatar">K</span><span>Profil va sevimlilar</span></button>
-    <div class="profile-panel" id="profilePanel" hidden><strong id="profileName">Profil yuklanmoqda…</strong><small id="profileUsername"></small><div class="menu-label">Sevimli kinolar</div><div class="favorite-list" id="favoriteList"></div></div>
+    <div class="profile-panel" id="profilePanel" hidden><strong id="profileName">Profil yuklanmoqda…</strong><small id="profileUsername"></small><div class="menu-label">Sevimli kinolar</div><div class="favorite-list" id="favoriteList"></div><button id="logoutButton" type="button" hidden style="margin-top:12px;width:100%;border:1px solid var(--line);border-radius:10px;padding:10px;background:#18263b;color:#fff;cursor:pointer">Hisobdan chiqish</button></div>
     <div class="menu-label">Battleworld davlatlari</div>
     <div class="category-list" id="categoryList"></div>
     <div class="search-wrap"><div class="menu-label">Kino qidirish</div><input id="searchInput" type="search" placeholder="Kino nomi yoki taxminiy yozilishi…"><div id="searchHint" class="search-hint" aria-live="polite" hidden></div></div>
@@ -70,6 +73,6 @@
     </section>
   </div>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script type="module" src="app.js?v=bw-label-fix-2"></script>
+  <script type="module" src="app.js?v=telegram-oidc-login-1"></script>
 </body>
 </html>
