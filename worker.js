@@ -358,7 +358,7 @@ async function telegramLoginStart(env) {
   authUrl.searchParams.set("client_id", String(clientId));
   authUrl.searchParams.set("redirect_uri", TELEGRAM_OIDC_REDIRECT_URI);
   authUrl.searchParams.set("response_type", "code");
-  authUrl.searchParams.set("scope", "openid profile");
+  authUrl.searchParams.set("scope", "openid profile telegram:bot_access");
   authUrl.searchParams.set("state", state);
   authUrl.searchParams.set("nonce", nonce);
   authUrl.searchParams.set("code_challenge", challenge);
@@ -380,12 +380,11 @@ async function telegramLoginCallback(request, env, url) {
   try {
     const stateHash = await sha256(state);
     const loginState = await env.DB.prepare(
-      "SELECT code_verifier, nonce FROM telegram_login_states WHERE state_hash = ? AND expires_at > datetime('now')"
+      "DELETE FROM telegram_login_states WHERE state_hash = ? AND expires_at > datetime('now') RETURNING code_verifier, nonce"
     ).bind(stateHash).first();
     if (!loginState?.code_verifier || !loginState?.nonce) {
       return Response.redirect(BATTLEWORLD_SITE_ORIGIN + "/?telegram_login_error=expired", 302);
     }
-    await env.DB.prepare("DELETE FROM telegram_login_states WHERE state_hash = ?").bind(stateHash).run();
     const form = new URLSearchParams({
       grant_type: "authorization_code", code, redirect_uri: TELEGRAM_OIDC_REDIRECT_URI,
       client_id: String(env.TELEGRAM_LOGIN_CLIENT_ID), code_verifier: loginState.code_verifier
