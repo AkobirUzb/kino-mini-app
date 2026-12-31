@@ -16,7 +16,13 @@ const context = {
   Response,
   Date,
   console,
-  fetch: async () => { throw new Error("Unexpected Telegram API call in validation test"); }
+  fetch: async (input, options = {}) => {
+    if (String(input) === "https://kino-shari-admin-api.akobir-orolov2010.workers.dev/me") {
+      if (options.headers?.Authorization === "Bearer " + "A".repeat(43)) return Response.json({ user: { id: "123456789" } });
+      return Response.json({ error: "invalid session" }, { status: 401 });
+    }
+    throw new Error("Unexpected external API call in validation test");
+  }
 };
 vm.runInNewContext(
   source.replace("export default {", "globalThis.__worker = {"),
@@ -87,3 +93,25 @@ const validCommand = await send(JSON.stringify({ command: "/example" }));
 assert.equal(validCommand.status, 409, "valid command reaches the configured-mapping check");
 
 console.log("Bot Worker HTTP payload tests: 5 passed, 0 failed");
+
+async function sendWithBrowserSession(body, token) {
+  return worker.fetch(new Request("https://test.invalid/watch", {
+    method: "POST",
+    headers: {
+      Origin: "https://akobiruzb.github.io",
+      "Content-Type": "application/json",
+      Authorization: "Bearer " + token
+    },
+    body
+  }), {
+    TELEGRAM_BOT_TOKEN: token,
+    VIDEO_FILE_IDS: "{}"
+  });
+}
+const browserValid = await sendWithBrowserSession(JSON.stringify({ command: "/example" }), "A".repeat(43));
+assert.equal(browserValid.status, 409, "verified browser session reaches the configured-mapping check");
+const browserInvalid = await sendWithBrowserSession(JSON.stringify({ command: "/example" }), "B".repeat(43));
+assert.equal(browserInvalid.status, 401, "invalid browser session is rejected");
+
+console.log("Bot Worker browser-session tests: 2 passed, 0 failed");
+
