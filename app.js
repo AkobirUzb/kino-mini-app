@@ -511,6 +511,40 @@ function makeCloudTexture(seed){
   const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=4;return texture;
 }
 
+
+function makePlanetPhysicalMaterial(surfaceMaps,color,radius,seed){
+  const gas=seed===21||seed===22||seed===23;
+  const material=new THREE.MeshPhysicalMaterial({
+    map:surfaceMaps.map,bumpMap:surfaceMaps.bumpMap,bumpScale:radius*.024,
+    color,roughness:gas?.72:.84,metalness:0,clearcoat:.055,clearcoatRoughness:.82,
+    specularIntensity:.28,specularColor:new THREE.Color(0xa8c6e8)
+  });
+  material.onBeforeCompile=shader=>{
+    shader.vertexShader=shader.vertexShader.replace(
+      "#include <common>",
+      "#include <common>\nvarying vec3 vPlanetLocalPosition;"
+    );
+    shader.vertexShader=shader.vertexShader.replace(
+      "#include <begin_vertex>",
+      "#include <begin_vertex>\nvPlanetLocalPosition=normalize(position);"
+    );
+    shader.fragmentShader=shader.fragmentShader.replace(
+      "#include <common>",
+      "#include <common>\nvarying vec3 vPlanetLocalPosition;\nfloat planetHash(vec3 p){p=fract(p*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}\nfloat planetNoise(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);float n000=planetHash(i);float n100=planetHash(i+vec3(1.0,0.0,0.0));float n010=planetHash(i+vec3(0.0,1.0,0.0));float n110=planetHash(i+vec3(1.0,1.0,0.0));float n001=planetHash(i+vec3(0.0,0.0,1.0));float n101=planetHash(i+vec3(1.0,0.0,1.0));float n011=planetHash(i+vec3(0.0,1.0,1.0));float n111=planetHash(i+vec3(1.0,1.0,1.0));float nx00=mix(n000,n100,f.x);float nx10=mix(n010,n110,f.x);float nx01=mix(n001,n101,f.x);float nx11=mix(n011,n111,f.x);return mix(mix(nx00,nx10,f.y),mix(nx01,nx11,f.y),f.z);}"
+    );
+    shader.fragmentShader=shader.fragmentShader.replace(
+      "#include <color_fragment>",
+      "#include <color_fragment>\nfloat planetMacro=planetNoise(vPlanetLocalPosition*34.0);float planetFine=planetNoise(vPlanetLocalPosition*142.0);diffuseColor.rgb*=0.968+planetMacro*0.045+planetFine*0.025;"
+    );
+    shader.fragmentShader=shader.fragmentShader.replace(
+      "#include <roughnessmap_fragment>",
+      "#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor+(planetFine-.5)*.075,.58,1.0);"
+    );
+  };
+  material.customProgramCacheKey=()=> "movie-battleworld-planet-surface-v1-"+seed;
+  return material;
+}
+
 function makeBattleworldTexture(level="countries"){
   const canvas=document.createElement("canvas");canvas.width=BATTLEWORLD_MAP_SIZE.width;canvas.height=BATTLEWORLD_MAP_SIZE.height;
   const ctx=canvas.getContext("2d"),ocean=ctx.createLinearGradient(0,0,canvas.width,canvas.height);
@@ -541,8 +575,15 @@ function updateBattleworldLod(radius){
   movieMeshes.forEach(mesh=>{mesh.visible=movieOpacity>.015;mesh.material.opacity=movieOpacity});
 }
 function addAtmosphere(parent,radius,color,opacity=.22){
-  const glow=new THREE.Mesh(new THREE.SphereGeometry(radius*1.07,40,28),new THREE.MeshBasicMaterial({color,transparent:true,opacity,side:THREE.BackSide,blending:THREE.AdditiveBlending,depthWrite:false}));
+  const material=new THREE.ShaderMaterial({
+    uniforms:{uAtmosphereColor:{value:new THREE.Color(color)},uAtmosphereOpacity:{value:opacity}},
+    vertexShader:"varying vec3 vAtmosphereNormal; varying vec3 vAtmosphereView; void main(){vec4 mvPosition=modelViewMatrix*vec4(position,1.0);vAtmosphereNormal=normalize(normalMatrix*normal);vAtmosphereView=-mvPosition.xyz;gl_Position=projectionMatrix*mvPosition;}",
+    fragmentShader:"uniform vec3 uAtmosphereColor; uniform float uAtmosphereOpacity; varying vec3 vAtmosphereNormal; varying vec3 vAtmosphereView; void main(){float facing=abs(dot(normalize(vAtmosphereNormal),normalize(vAtmosphereView)));float rim=pow(1.0-clamp(facing,0.0,1.0),2.45);float alpha=clamp(rim*uAtmosphereOpacity*1.65,0.0,.72);gl_FragColor=vec4(uAtmosphereColor,alpha);#include <tonemapping_fragment> #include <colorspace_fragment>}",
+    transparent:true,side:THREE.BackSide,blending:THREE.AdditiveBlending,depthWrite:false,depthTest:true
+  });
+  const glow=new THREE.Mesh(new THREE.SphereGeometry(radius*1.045,64,48),material);
   parent.add(glow);
+  return glow;
 }
 
 function addDeepSpaceDecor(){
@@ -710,7 +751,7 @@ function addCosmicBackdrop(){
     const [distance,radius,color,base,accent,atmosphere]=spec;
     const orbit=new THREE.Group();orbit.rotation.x=.12+(i%3)*.055;orbit.rotation.z=(i-4)*.018;system.add(orbit);
     const surfaceMaps=makePlanetSurface(i+17,base,accent);
-    const planet=new THREE.Mesh(new THREE.SphereGeometry(radius,64,48),new THREE.MeshStandardMaterial({map:surfaceMaps.map,bumpMap:surfaceMaps.bumpMap,bumpScale:radius*.018,color,roughness:.88,metalness:0}));
+    const planet=new THREE.Mesh(new THREE.SphereGeometry(radius,96,64),makePlanetPhysicalMaterial(surfaceMaps,color,radius,i+17));
     planet.position.x=distance;orbit.add(planet);
     let clouds=null;
     if(i===2){clouds=new THREE.Mesh(new THREE.SphereGeometry(radius*1.009,48,36),new THREE.MeshStandardMaterial({map:makeCloudTexture(731),transparent:true,opacity:.72,roughness:1,metalness:0,depthWrite:false}));planet.add(clouds);}
