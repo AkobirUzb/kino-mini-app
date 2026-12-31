@@ -3,7 +3,7 @@ function cors(origin) {
   return {
     "Access-Control-Allow-Origin": origin === ALLOWED_ORIGIN ? ALLOWED_ORIGIN : "null",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, X-Telegram-Init-Data",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Telegram-Init-Data",
     "Vary": "Origin"
   };
 }
@@ -49,6 +49,26 @@ async function verifyTelegramInitData(initData, token) {
     return user;
   } catch { return null; }
 }
+
+async function resolveWatchUser(request, env) {
+  const initData = request.headers.get("X-Telegram-Init-Data") || "";
+  if (initData) return verifyTelegramInitData(initData, env.TELEGRAM_BOT_TOKEN);
+  const authorization = request.headers.get("Authorization") || "";
+  if (!/^Bearer\s+[A-Za-z0-9_-]{32,128}$/i.test(authorization)) return null;
+  try {
+    const response = await fetch("https://kino-shari-admin-api.akobir-orolov2010.workers.dev/me", {
+      headers: { "Authorization": authorization },
+      redirect: "manual"
+    });
+    if (!response.ok) return null;
+    const payload = await response.json();
+    const id = Number(payload?.user?.id);
+    if (!Number.isSafeInteger(id) || id < 1) return null;
+    return { id };
+  } catch {
+    return null;
+  }
+}
 export default {
   async fetch(request, env) {
     const origin = request.headers.get("Origin") || "";
@@ -89,8 +109,8 @@ export default {
       return Response.json({ error: "Endpoint topilmadi." }, { status: 404, headers });
     if (!env.TELEGRAM_BOT_TOKEN)
       return Response.json({ error: "TELEGRAM_BOT_TOKEN Secret sozlanmagan." }, { status: 503, headers });
-    const user = await verifyTelegramInitData(request.headers.get("X-Telegram-Init-Data") || "", env.TELEGRAM_BOT_TOKEN);
-    if (!user) return Response.json({ error: "Telegram sessiyasi tasdiqlanmadi. Mini App’ni bot ichidan qayta oching." }, { status: 401, headers });
+    const user = await resolveWatchUser(request, env);
+    if (!user) return Response.json({ error: "Telegram sessiyasi tasdiqlanmadi. Qayta kiring." }, { status: 401, headers });
     let body;
     try { body = await request.json(); } catch {
       return Response.json({ error: "So‘rov formati noto‘g‘ri." }, { status: 400, headers });
