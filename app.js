@@ -483,6 +483,28 @@ function addDistantSystems(){
 }
 
 
+function makeGalaxyTexture(seed,arms){
+  const canvas=document.createElement("canvas");canvas.width=512;canvas.height=256;
+  const ctx=canvas.getContext("2d"),image=ctx.createImageData(512,256);
+  let state=seed>>>0;const rand=()=>{state=(state*1664525+1013904223)>>>0;return state/4294967296};
+  const armField=(x,y)=>{
+    const radius=Math.sqrt(x*x+y*y),angle=Math.atan2(y,x);
+    if(radius<.015||radius>1)return 0;
+    const twist=angle-Math.log(radius+.035)*2.25;
+    const nearest=Math.abs(Math.sin(twist*arms*.5));
+    return Math.min(1,Math.exp(-radius*radius*15)*.75+Math.exp(-nearest*nearest*34)*Math.exp(-radius*1.5)*.9);
+  };
+  for(let y=0;y<256;y++)for(let x=0;x<512;x++){
+    const nx=(x/512-.5)*2,ny=(y/256-.5)*2.15,radius=Math.sqrt(nx*nx+ny*ny*1.9);
+    const edge=1-THREE.MathUtils.smoothstep(radius,.72,1.08);
+    const dust=armField(nx,ny),mottling=.72+rand()*.28;
+    const alpha=Math.round(THREE.MathUtils.clamp((dust*.66+Math.exp(-radius*radius*5)*.22)*mottling*edge*220,0,220));
+    const k=(y*512+x)*4;image.data[k]=255;image.data[k+1]=255;image.data[k+2]=255;image.data[k+3]=alpha;
+  }
+  ctx.putImageData(image,0,0);
+  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=4;return texture;
+}
+
 function addOuterUniverse(){
   const universe=new THREE.Group();
   const galaxySpecs=[
@@ -505,11 +527,13 @@ function addOuterUniverse(){
         cz+(Math.random()-.5)*radius*.09);
       const c=tint.clone().multiplyScalar(.45+Math.random()*.75);colors.push(c.r,c.g,c.b);
     }
+    const galaxyDisc=new THREE.Sprite(new THREE.SpriteMaterial({map:makeGalaxyTexture(9001+index*37,arms),color,transparent:true,opacity:.48,blending:THREE.AdditiveBlending,depthWrite:false}));
+    galaxyDisc.position.set(cx,cy,cz);galaxyDisc.scale.set(radius*2.9,radius*1.42,1);universe.add(galaxyDisc);
     const geometry=new THREE.BufferGeometry();
     geometry.setAttribute("position",new THREE.Float32BufferAttribute(positions,3));
     geometry.setAttribute("color",new THREE.Float32BufferAttribute(colors,3));
-    universe.add(new THREE.Points(geometry,new THREE.PointsMaterial({size:480,vertexColors:true,transparent:true,opacity:.9,depthWrite:false,sizeAttenuation:true})));
-    const nebula=new THREE.Sprite(new THREE.SpriteMaterial({map:makeGlowTexture("rgba(255,255,255,.8)","rgba(255,255,255,0)"),color,transparent:true,opacity:.24,blending:THREE.AdditiveBlending,depthWrite:false}));
+    universe.add(new THREE.Points(geometry,new THREE.PointsMaterial({size:480,vertexColors:true,transparent:true,opacity:.76,depthWrite:false,sizeAttenuation:true})));
+    const nebula=new THREE.Sprite(new THREE.SpriteMaterial({map:makeGlowTexture("rgba(255,255,255,.8)","rgba(255,255,255,0)"),color,transparent:true,opacity:.16,blending:THREE.AdditiveBlending,depthWrite:false}));
     nebula.position.set(cx,cy,cz);nebula.scale.set(radius*3.8,radius*2.4,1);universe.add(nebula);
     const core=new THREE.Sprite(new THREE.SpriteMaterial({map:makeGlowTexture("rgba(255,255,255,.9)","rgba(255,255,255,0)"),color,transparent:true,opacity:.34,blending:THREE.AdditiveBlending,depthWrite:false}));
     core.position.set(cx,cy,cz);core.scale.set(radius*.72,radius*.72,1);universe.add(core);
