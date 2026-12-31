@@ -18,9 +18,12 @@ jobs:
         run: |
           node --input-type=module --check < worker.js
           node --input-type=module --check < cloudflare/qasoskorlar-bot-api.js
+          node --input-type=module --check < tests/telegram-login.test.mjs
       - name: Test movie input validation
         run: node tests/clean-movie.test.mjs
       - name: Test Bot Worker HTTP payload validation
         run: node tests/bot-watch-http.test.mjs
       - name: Test Admin Worker HTTP authentication
         run: node tests/admin-worker-http.test.mjs
+      - name: Test Telegram OIDC login and browser sessions
+        run: node tests/telegram-login.test.mjs
