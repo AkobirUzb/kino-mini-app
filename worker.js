@@ -330,7 +330,9 @@ async function verifyTelegramIdToken(idToken, clientId, expectedNonce) {
   const audienceValid = typeof claims.aud === "string"
     ? claims.aud === clientId
     : Array.isArray(claims.aud) && claims.aud.includes(clientId);
-  if (claims.iss !== TELEGRAM_OIDC_ISSUER || !audienceValid ||
+  if (typeof claims.sub !== "string" || !claims.sub ||
+      (Array.isArray(claims.aud) && claims.aud.length > 1 && claims.azp !== clientId) ||
+      claims.iss !== TELEGRAM_OIDC_ISSUER || !audienceValid ||
       typeof claims.exp !== "number" || claims.exp <= now ||
       typeof claims.iat !== "number" || claims.iat > now + 30 ||
       claims.nonce !== expectedNonce) throw new Error("OIDC_CLAIMS_INVALID");
