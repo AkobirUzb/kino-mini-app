@@ -77,6 +77,7 @@ try {
   if (await page.locator("body").evaluate(el => el.classList.contains("menu-open"))) {
     throw new Error("Menu did not close with Escape.");
   }
+  await page.screenshot({ path: "cosmic-desktop.png", fullPage: true });
 
   // Static invariants for the cosmic distance-based LOD wiring.
   const appSource = await readFile(resolve(root, "app.js"), "utf8");
@@ -156,6 +157,7 @@ try {
   }
   console.log("PASS: emulated mobile startup and canvas sizing.");
   console.log("MOBILE EMULATION (not physical device)", JSON.stringify(mobileGraphics));
+  await mobilePage.screenshot({ path: "cosmic-mobile.png", fullPage: true });
   await mobilePage.close();
 
   if (pageErrors.length || consoleErrors.length) {
