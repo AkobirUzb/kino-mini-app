@@ -31,7 +31,7 @@ let activeCategory = "Barchasi";
 let scene, camera, renderer, globe, starField, moonOrbit, cosmicClock, cosmicBackdrop;
 let animationFrameId=0;
 let pointers = new Map(), lastX = 0, lastY = 0, velocityX = 0, velocityY = 0, pinchStart = 0, pinchZoom = 0, pointerMoved = false;
-let cameraYaw = 0, cameraPitch = 0.82, cameraVelocityX = 0, cameraVelocityY = 0;
+let cameraYaw = -0.785, cameraPitch = 0.82, cameraVelocityX = 0, cameraVelocityY = 0;
 let pinchDistance = 0, targetZoom = 24.4, selectedMesh = null;
 const raycaster = new THREE.Raycaster();
 const pointerNdc = new THREE.Vector2();
