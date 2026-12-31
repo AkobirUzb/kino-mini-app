@@ -455,15 +455,7 @@ async function ensureUser(request, env) {
   if (!initData) return authenticatedUser(request, env);
   const user = await telegramUser(request, env);
   await env.DB.prepare(
-    \`INSERT INTO users
-      (telegram_id, first_name, last_name, username, photo_url)
-     VALUES (?, ?, ?, ?, ?)
-     ON CONFLICT(telegram_id) DO UPDATE SET
-       first_name=excluded.first_name,
-       last_name=excluded.last_name,
-       username=excluded.username,
-       photo_url=excluded.photo_url,
-       updated_at=CURRENT_TIMESTAMP\`
+    "INSERT INTO users (telegram_id, first_name, last_name, username, photo_url) VALUES (?, ?, ?, ?, ?) ON CONFLICT(telegram_id) DO UPDATE SET first_name=excluded.first_name, last_name=excluded.last_name, username=excluded.username, photo_url=excluded.photo_url, updated_at=CURRENT_TIMESTAMP"
   ).bind(
     String(user.id), user.first_name || "", user.last_name || "",
     user.username || "", user.photo_url || ""
