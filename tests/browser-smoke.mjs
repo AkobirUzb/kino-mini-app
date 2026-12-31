@@ -36,6 +36,7 @@ page.on("console", message => {
 });
 
 try {
+  await page.route("https://telegram.org/js/telegram-web-app.js", route => route.fulfill({ status: 200, contentType: "text/javascript", body: "" }));
   await page.route("https://kino-shari-admin-api.akobir-orolov2010.workers.dev/**", async route => {
     const path = new URL(route.request().url()).pathname;
     const payload = path === "/movies"
@@ -45,7 +46,7 @@ try {
         : path === "/continents"
           ? { continents: ["Disney", "Skydance", "Universal", "Sony", "Amazon", "Netflix", "Anime", "Other"].map((name, index) => ({ id: index + 1, name, slug: name.toLowerCase(), sort_order: index })) }
           : { error: "Unexpected test endpoint" };
-    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(payload) });
+    await route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*", "access-control-allow-methods": "GET, OPTIONS", "access-control-allow-headers": "*" }, body: JSON.stringify(payload) });
   });
 
   await page.goto("http://127.0.0.1:4173/", { waitUntil: "domcontentloaded" });
