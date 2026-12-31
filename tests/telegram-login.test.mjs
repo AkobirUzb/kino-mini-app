@@ -110,7 +110,7 @@ assert.equal(authUrl.origin, "https://oauth.telegram.org");
 assert.equal(authUrl.pathname, "/auth");
 assert.equal(authUrl.searchParams.get("client_id"), "test-client-id");
 assert.equal(authUrl.searchParams.get("redirect_uri"), "https://kino-shari-admin-api.akobir-orolov2010.workers.dev/auth/telegram/callback");
-assert.equal(authUrl.searchParams.get("scope"), "openid profile telegram:bot_access");
+assert.equal(authUrl.searchParams.get("scope"), "openid profile");
 assert.equal(authUrl.searchParams.get("code_challenge_method"), "S256");
 assert.ok(authUrl.searchParams.get("code_challenge"));
 assert.ok(authUrl.searchParams.get("state"));
