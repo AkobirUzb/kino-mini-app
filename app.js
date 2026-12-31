@@ -1331,7 +1331,6 @@ watchButton.addEventListener("click",async event=>{
     else window.location.href=groupLink;
     return;
   }
-  if(!initData && webSessionToken){alert("Bu kino uchun hali guruh havolasi ulanmagan. Hozircha uni Telegram Mini App ichida tomosha qiling.");return;}
   watchButton.textContent="YUBORILMOQDA…";
   watchButton.classList.add("disabled");
   try{
