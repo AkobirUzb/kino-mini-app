@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { extname, resolve, sep } from "node:path";
 import { chromium } from "playwright";
 
+// This test intentionally runs against a local app copy with mocked remote APIs.
 const root = process.cwd();
 const mime = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".css": "text/css" };
 const server = createServer(async (req, res) => {
