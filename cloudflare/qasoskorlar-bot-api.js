@@ -30,10 +30,23 @@ async function verifyTelegramInitData(initData, token) {
   for (let i = 0; i < calculatedHash.length; i++) diff |= calculatedHash.charCodeAt(i) ^ receivedHash.charCodeAt(i);
   if (diff !== 0) return null;
   const authDate = Number(params.get("auth_date"));
-  if (!Number.isFinite(authDate) || Math.abs(Date.now() / 1000 - authDate) > 86400) return null;
+  const nowSeconds = Date.now() / 1000;
+  if (!Number.isSafeInteger(authDate) || authDate < 1 ||
+      authDate > nowSeconds + 30 || nowSeconds - authDate > 86400) return null;
   try {
     const user = JSON.parse(params.get("user") || "null");
-    return user && Number.isInteger(user.id) ? user : null;
+    const validId =
+      (typeof user?.id === "number" && Number.isSafeInteger(user.id) && user.id > 0) ||
+      (typeof user?.id === "string" && /^\d{1,16}$/.test(user.id) &&
+        Number.isSafeInteger(Number(user.id)) && Number(user.id) > 0);
+    if (!user || typeof user !== "object" || Array.isArray(user) || !validId) return null;
+    for (const [field, maxLength] of [
+      ["first_name", 256], ["last_name", 256], ["username", 64], ["photo_url", 2048]
+    ]) {
+      if (user[field] !== undefined &&
+          (typeof user[field] !== "string" || user[field].length > maxLength)) return null;
+    }
+    return user;
   } catch { return null; }
 }
 export default {
@@ -82,7 +95,10 @@ export default {
     try { body = await request.json(); } catch {
       return Response.json({ error: "So‘rov formati noto‘g‘ri." }, { status: 400, headers });
     }
-    const command = String(body.command || "");
+    if (!body || typeof body !== "object" || Array.isArray(body) || typeof body.command !== "string") {
+      return Response.json({ error: "So‘rov ma’lumoti noto‘g‘ri." }, { status: 400, headers });
+    }
+    const command = body.command;
     if (!/^\/[a-zA-Z0-9_]{1,64}$/.test(command))
       return Response.json({ error: "Kino buyrug‘i noto‘g‘ri." }, { status: 400, headers });
     let mapping;
