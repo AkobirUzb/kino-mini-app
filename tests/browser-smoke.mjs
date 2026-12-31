@@ -129,6 +129,9 @@ try {
   // Emulated mobile startup check; this is not a physical-device benchmark.
   const mobilePage = await browser.newPage({ viewport: { width: 393, height: 873 }, deviceScaleFactor: 2.625 });
   const mobileErrors = [];
+  const mobileDataSeen = new Set();
+  let resolveMobileData;
+  const mobileDataReady = new Promise(resolve => { resolveMobileData = resolve; });
   mobilePage.on("pageerror", error => mobileErrors.push(error.message));
   mobilePage.on("console", message => {
     if (message.type() === "error") mobileErrors.push(message.text());
@@ -136,6 +139,10 @@ try {
   await mobilePage.route("https://telegram.org/js/telegram-web-app.js", route => route.fulfill({ status: 200, contentType: "text/javascript", body: "" }));
   await mobilePage.route("https://kino-shari-admin-api.akobir-orolov2010.workers.dev/**", async route => {
     const path = new URL(route.request().url()).pathname;
+    if (["/movies", "/planets", "/continents"].includes(path)) {
+      mobileDataSeen.add(path);
+      if (mobileDataSeen.size === 3) resolveMobileData();
+    }
     const payload = path === "/movies"
       ? { movies: [
           { id: 1, title: "Smoke Test Movie", command: "/smoke_test", category: "Marvel", country_ids: [1], planet_slug: "marvel", globe_position: { x: 0, y: 0, z: 1 } },
@@ -154,6 +161,8 @@ try {
     const canvas = document.querySelector("#stage canvas");
     return !!canvas && canvas.width > 0 && canvas.height > 0;
   }, null, { timeout: 30000 });
+  await mobileDataReady;
+  await mobilePage.waitForTimeout(500);
   const mobileGraphics = await mobilePage.locator("#stage canvas").evaluate(canvas => ({
     width: canvas.width,
     height: canvas.height,
