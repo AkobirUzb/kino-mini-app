@@ -36,6 +36,101 @@ let pinchDistance = 0, targetZoom = 24.4, selectedMesh = null;
 const raycaster = new THREE.Raycaster();
 const pointerNdc = new THREE.Vector2();
 const movieMeshes = [];
+const SEARCH_ALIASES = {
+  "superman po'lat odam":["man of steel","men of steel","polat odam","po'lat odam","steel man"],
+  "superman kelajak odami":["superman legacy","legacy of superman","kelajak odami"],
+  "spider man":["spiderman","spider-man","o'rgimchak odam","orgimchak odam","urgimchak odam"],
+  "iron man":["ironman","iron-man","temir odam"],
+  "captain america":["captainamerica","captain-america","kapitan amerika"],
+  "black panther":["blackpanther","qora pantera"],
+  "batman":["batmen","betmen"],
+  "doctor strange":["dr strange","doctorstrange","doktor strenj","dr strenj"],
+  "thor":["tor","tór"],
+  "guardians of the galaxy":["galaktika qo'riqchilari","galaktika qoriqchilari"],
+  "deadpool":["dedpul"],
+  "wolverine":["rosomaxa","rosomakha"],
+  "black widow":["qora beva"],
+  "agent carter":["agent karter","agent kərter"],
+  "ghost rider":["arvoh poygachi"],
+  "ant man":["antman","ant-man","chumoli odam"],
+  "agents of shield":["qalqon agentlari","shield agents"],
+  "i am groot":["men grutman","groot seriali"],
+  "x men":["x-men","x odamlar","iks odamlar"],
+  "captain marvel":["kapitan marvel"],
+  "wakanda":["vakanda","vakanda ko'zlari"],
+  "punisher":["jazolovchi"],
+  "she hulk":["shehulk","she hulk","ayol hulk"],
+  "venom":["venom film","zahar","zaharlovchi"],
+  "logan":["wolverine logan"],
+  "blade":["bleyd"],
+  "daredevil":["dedeydevil","dare devil"],
+  "what if":["what if","agar shunday bo'lsa","nima bo'lganda edi"],
+  "thunderbolts":["momaqaldiroqlar","yangi qasoskorlar"],
+  "spider verse":["olamlar aro","olamlar to'ri","o'rgimchak olami"],
+  "flash":["flash seriali","the flash","chaqmoq qahramon"],
+  "avengers":["qasoskorlar"],
+  "avengers doomsday":["qasoskorlar 5 qiyomat kuni","qiyomat kuni"],
+  "avengers age of ultron":["qasoskorlar 2 altron davri","altron davri"],
+  "avengers endgame":["qasoskorlar 4 intiho","intiho"],
+  "avengers infinity war":["qasoskorlar 3 cheksizlik jangi","cheksizlik jangi"],
+  "thor the dark world":["tor 2 zulmat dunyosi","zulmat dunyosi"],
+  "thor ragnarok":["tor 3 ragnaryok","ragnaryok"],
+  "thor love and thunder":["tor 4 sevgi va momaqaldiroq","sevgi va momaqaldiroq"],
+  "iron man 2":["temir odam 2"],
+  "iron man 3":["temir odam 3"],
+  "captain america the first avenger":["kapitan amerika birinchi qasoskor","birinchi qasoskor"],
+  "captain america the winter soldier":["kapitan amerika qishki askar","qishki askar"],
+  "captain america civil war":["kapitan amerika fuqarolar urushi","fuqarolar urushi"],
+  "captain america brave new world":["kapitan amerika jasur dunyo","jasur dunyo"],
+  "the amazing spider man":["qoyilmaqom orgimchak odam"],
+  "the amazing spider man 2":["qoyilmaqom orgimchak odam 2 yuqori kuchlanish","yuqori kuchlanish"],
+  "spider man homecoming":["orgimchak odam uyga qaytish","uyga qaytish"],
+  "spider man far from home":["orgimchak odam uydan yiroqda","uydan yiroqda"],
+  "spider man no way home":["orgimchak odam uyga yol yoq","uyga yol yoq"],
+  "spider man brand new day":["orgimchak odam yap yangi kun","yap yangi kun"],
+  "ant man and the wasp":["chumoli odam va ari"],
+  "ant man and the wasp quantumania":["chumoli odam va ari kvant olami","kvant olami"],
+  "guardians of the galaxy volume 1":["galaktika qorikchilari 1"],
+  "guardians of the galaxy volume 2":["galaktika qorikchilari 2"],
+  "guardians of the galaxy volume 3":["galaktika qorikchilari 3"],
+  "venom let there be carnage":["venom 2 qirgin boshlanishi","qirgin boshlanishi"],
+  "venom the last dance":["venom 3 songi raqs","songi raqs"],
+  "doctor strange in the multiverse of madness":["dr strenj 2"],
+  "black panther wakanda forever":["qora pantera 2"],
+  "x men first class":["x odamlar birinchi sinf"],
+  "x men days of future past":["x odamlar otkan kelajak"],
+  "x men apocalypse":["x odamlar apokalipsis"],
+  "x men dark phoenix":["x odamlar qora feniks"],
+  "x men the last stand":["x odamlar 3 songi jang"],
+  "the wolverine":["rosomaxa olmas"],
+  "the punisher":["jazolovchi"],
+
+  "galaktika qoriqchilari 1":["gallaktika qoriqchilari 1","guardians galaxy 1","gotg 1","galaktika qorovullari 1"],
+  "galaktika qoriqchilari 2":["gallaktika qoriqchilari 2","guardians galaxy 2","gotg 2","galaktika qorovullari 2"],
+  "galaktika qoriqchilari 3":["gallaktika qoriqchilari 3","guardians galaxy 3","gotg 3","galaktika qorovullari 3"],
+  "incredible hulk":["the incredible hulk","incrediblehulk","aql bovar qilmas hulk","ulkan hulk"],
+  "jessica jones":["jesika jons","jessikajones","jessika jones seriali","jessica jones serial"],
+  "legion":["legion seriali","legion tv","legion television","legion serial"],
+  "x2 x odamlar birlashishi":["x2 x men united","x men 2","iks odamlar 2","x odamlar 2 birlashishi"],
+  "the marvels":["marvels","kapitan marvel 2","marvel qahramonlari 2","the marvels film"],
+  "marvel zombies":["marvel zombilari","zombi marvel","marvel zombies serial","marvel zombilar"],
+  "ironheart":["iron heart","temir yurak","temiryurak","ironheart seriali"],
+  "hulk":["xalk","halk","yashil bahaybat","hulk filmi"],
+  "spider woman":["spiderwoman","o'rgimchak ayol","orgimchak ayol","urgimchak ayol"]
+};
+const SEARCH_SYNONYMS = {
+  "supermen":"superman","super man":"superman","spiderman":"spider man",
+  "ironman":"iron man","batmen":"batman","betmen":"batman",
+  "orgimchak odam":"spider man","urgimchak odam":"spider man",
+  "temir odam":"iron man","kapitan amerika":"captain america",
+  "qora pantera":"black panther","qora beva":"black widow",
+  "dedpul":"deadpool","rosomaxa":"wolverine",
+  "arvoh poygachi":"ghost rider","chumoli odam":"ant man","qalqon agentlari":"agents of shield",
+  "grutman":"i am groot","x odamlar":"x men","iks odamlar":"x men","kapitan marvel":"captain marvel",
+  "vakanda":"wakanda","jazolovchi":"punisher","bleyd":"blade","momaqaldiroqlar":"thunderbolts"
+};
+
+
 const colors = {Marvel:"#426ca6",Action:"#a34c3c",Comedy:"#9a7541",Other:"#4d7771"};
 const DEFAULT_ZOOM=24.4;
 const MAX_ZOOM_PERCENT=180;
@@ -771,12 +866,111 @@ function init3D(){
   animate();
 }
 
+function normalizeSearch(value){
+  const cyrillic={
+    "а":"a","б":"b","в":"v","г":"g","д":"d","е":"e","ё":"yo","ж":"j","з":"z","и":"i","й":"y",
+    "к":"k","қ":"q","л":"l","м":"m","н":"n","о":"o","ў":"o","п":"p","р":"r","с":"s","т":"t",
+    "у":"u","ф":"f","х":"x","ҳ":"h","ц":"ts","ч":"ch","ш":"sh","щ":"shch","ы":"y","ъ":"","ь":"",
+    "э":"e","ю":"yu","я":"ya","ғ":"g","і":"i"
+  };
+  let text=String(value||"").toLowerCase().replace(/[а-яёқғҳўіъь]/g,ch=>cyrillic[ch]??ch);
+  text=text.normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+  text=text.replace(/[’‘`´ʻʼ']/g,"").replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ");
+  text=text.split(" ").filter(word=>!["film","kino","movie","serial","seriali","multfilm","qahramon","nomi","uzbek","tilida","tarjima"].includes(word)).join(" ");
+  return SEARCH_SYNONYMS[text]||text;
+}
+function editDistance(a,b){
+  if(a===b)return 0;if(!a)return b.length;if(!b)return a.length;
+  if(a.length===b.length){let first=-1,second=-1;for(let i=0;i<a.length;i++)if(a[i]!==b[i]){if(first<0)first=i;else if(second<0)second=i;else{first=-2;break;}}if(first>=0&&second===first+1&&a[first]===b[second]&&a[second]===b[first])return 1;}
+  if(Math.abs(a.length-b.length)>3)return Math.max(a.length,b.length);
+  let prev=Array.from({length:b.length+1},(_,i)=>i);
+  for(let i=1;i<=a.length;i++){
+    const row=[i];
+    for(let j=1;j<=b.length;j++)row[j]=Math.min(row[j-1]+1,prev[j]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));
+    prev=row;
+  }
+  return prev[b.length];
+}
+function movieSearchTerms(movie){
+  // Future-proof indexing: every newly added movie gets search variants from its own metadata.
+  const rawFields=[
+    movie.title,movie.original_title,movie.title_en,movie.title_uz,movie.title_ru,
+    movie.command,movie.search_aliases,movie.aliases
+  ];
+  const rawValues=rawFields.flatMap(value=>Array.isArray(value)?value:(typeof value==="string"?[value]:[]));
+  const titleText=String(movie.title||"");
+  // Titles often contain both local and original names in parentheses or after a slash.
+  const titleParts=titleText.split(/[\/|()[\]]+/).map(part=>part.trim()).filter(Boolean);
+  const generated=[];
+  for(const raw of [...rawValues,...titleParts]){
+    const normalized=normalizeSearch(raw);
+    if(!normalized)continue;
+    generated.push(normalized);
+    generated.push(normalized.replace(/\s+/g,""));
+    generated.push(normalized.replace(/\s+/g,"-"));
+    generated.push(normalized.replace(/\s+/g,""));
+  }
+  // Add curated franchise aliases when a title clearly belongs to that alias family.
+  const normalizedTitle=normalizeSearch(titleText);
+  const curated=Object.entries(SEARCH_ALIASES)
+    .filter(([key,values])=>{
+      const candidates=[key,...values].map(normalizeSearch).filter(Boolean);
+      return candidates.some(candidate=>normalizedTitle===candidate||normalizedTitle.startsWith(candidate+" ")||normalizedTitle.endsWith(" "+candidate));
+    })
+    .flatMap(([key,values])=>[key,...values]);
+  return [...new Set([...generated,...curated.map(normalizeSearch),normalizeSearch(movie.planet_name||"")].filter(Boolean))];
+}
+function searchTermScore(term,query){
+  if(term===query)return 0;
+  const compactTerm=term.replace(/\s+/g,""),compactQuery=query.replace(/\s+/g,"");
+  if(compactTerm===compactQuery)return .015;
+  if(compactQuery.length>=5&&compactTerm.startsWith(compactQuery))return .08+(compactTerm.length-compactQuery.length)/Math.max(compactTerm.length,1)*.08;
+  const queryWords=query.split(" "),termWords=term.split(" ");
+  const scores=queryWords.map(q=>{
+    let best=1;
+    for(const word of termWords){
+      if(word===q){best=0;break;}
+      if(q.length>=3&&word.startsWith(q)){best=Math.min(best,.12+(word.length-q.length)/Math.max(word.length,1)*.18);continue;}
+      const distance=editDistance(q,word);
+      const ratio=distance/Math.max(q.length,word.length,1);
+      if(distance<=(Math.max(q.length,word.length)>=5?2:1))best=Math.min(best,ratio);
+    }
+    return best;
+  });
+  return scores.reduce((sum,score)=>sum+score,0)/Math.max(scores.length,1);
+}
+function rankSearchResults(items,query){
+  if(!query)return items;
+  if(query.length<2)return items.filter(movie=>movieSearchTerms(movie).includes(query));
+  return items.map((movie,index)=>{
+    const title=normalizeSearch(movie.title||"");
+    const exactTitle=title===query;
+    const score=Math.min(...movieSearchTerms(movie).map(term=>searchTermScore(term,query)));
+    return {movie,score,exactTitle,index};
+  }).filter(item=>item.score<=.34)
+    .sort((a,b)=>Number(b.exactTitle)-Number(a.exactTitle)||a.score-b.score||(a.movie.title||"").length-(b.movie.title||"").length||a.index-b.index)
+    .slice(0,12).map(item=>item.movie);
+}
+function updateSearchHint(query,visible,candidates){
+  let hint=document.querySelector("#searchHint");if(!hint)return;
+  if(!query){hint.textContent="";hint.hidden=true;return;}
+  if(visible.length){
+    const suggested=visible[0],exactTitle=normalizeSearch(suggested.title||"")===query;
+    if(!exactTitle){hint.textContent="Siz “"+suggested.title+"”ni nazarda tutdingizmi?";hint.onclick=()=>{searchInput.value=suggested.title;addMovieTiles()};hint.style.cursor="pointer";}
+    else{hint.textContent=visible.length===1?"1 ta mos natija":visible.length+" ta mos natija";hint.onclick=null;hint.style.cursor="default";}
+    hint.hidden=false;return;
+  }
+  hint.textContent=candidates.length?"Mos kino topilmadi. Boshqacha yozib ko‘ring.":"Bu davlatda hozircha kino yo‘q.";
+  hint.onclick=null;hint.style.cursor="default";hint.hidden=false;
+}
+
 function addMovieTiles(){
   movieMeshes.forEach(m=>{globe.remove(m);m.material.map?.dispose();m.material.dispose();m.geometry.dispose()});movieMeshes.length=0;
   const placements=buildMovieTerritoryPlacements(movies);
   const candidates=movies.filter(m=>activeCategory==="Barchasi"||getMovieTerritorySlugs(m).includes(activeCategory));
-  const query=searchInput.value.trim().toLowerCase();
-  const visible=candidates.filter(m=>!query||String(m.title||"").toLowerCase().includes(query));
+  const query=normalizeSearch(searchInput.value);
+  const visible=rankSearchResults(candidates,query);
+  updateSearchHint(query,visible,candidates);
   visible.forEach((movie,i)=>{
     const key=String(movie.id??movie.command??movie.title);
     const slugs=getMovieTerritorySlugs(movie),countrySlugs=slugs.length?slugs:[null];
