@@ -139,15 +139,12 @@ try {
   await mobilePage.route("https://telegram.org/js/telegram-web-app.js", route => route.fulfill({ status: 200, contentType: "text/javascript", body: "" }));
   await mobilePage.route("https://kino-shari-admin-api.akobir-orolov2010.workers.dev/**", async route => {
     const path = new URL(route.request().url()).pathname;
-    if (["/movies", "/planets", "/continents"].includes(path)) {
-      mobileDataSeen.add(path);
-      if (mobileDataSeen.size === 3) resolveMobileData();
-    }
+    const isMobileDataRequest = ["/movies", "/planets", "/continents"].includes(path);
     const payload = path === "/movies"
       ? { movies: [
-          { id: 1, title: "Smoke Test Movie", command: "/smoke_test", category: "Marvel", country_ids: [1], planet_slug: "marvel", globe_position: { x: 0, y: 0, z: 1 } },
-          { id: 2, title: "Cosmic Test", command: "/cosmic_test", category: "Marvel", country_ids: [1], planet_slug: "marvel", globe_position: { x: 0.28, y: 0.12, z: 0.95 } },
-          { id: 3, title: "Battleworld Test", command: "/battleworld_test", category: "Marvel", country_ids: [1], planet_slug: "marvel", globe_position: { x: -0.28, y: 0.12, z: 0.95 } }
+          { id: 1, title: "Smoke Test Movie", command: "/smoke_test", category: "Marvel", country_ids: [1], planet_slug: "marvel", globe_position: { x: -0.48, y: 0.73, z: 0.48 } },
+          { id: 2, title: "Cosmic Test", command: "/cosmic_test", category: "Marvel", country_ids: [1], planet_slug: "marvel", globe_position: { x: -0.35, y: 0.82, z: 0.45 } },
+          { id: 3, title: "Battleworld Test", command: "/battleworld_test", category: "Marvel", country_ids: [1], planet_slug: "marvel", globe_position: { x: -0.60, y: 0.72, z: 0.34 } }
         ] }
       : path === "/planets"
         ? { planets: [{ id: 1, name: "Marvel", slug: "marvel", continent_id: 1, planet_type: "country", sort_order: 1, movie_ids: [1, 2, 3] }] }
@@ -155,6 +152,10 @@ try {
           ? { continents: ["Disney", "Skydance", "Universal", "Sony", "Amazon", "Netflix", "Anime", "Other"].map((name, index) => ({ id: index + 1, name, slug: name.toLowerCase(), sort_order: index })) }
           : { error: "Unexpected test endpoint" };
     await route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*", "access-control-allow-methods": "GET, OPTIONS", "access-control-allow-headers": "*" }, body: JSON.stringify(payload) });
+    if (isMobileDataRequest) {
+      mobileDataSeen.add(path);
+      if (mobileDataSeen.size === 3) resolveMobileData();
+    }
   });
   await mobilePage.goto("http://127.0.0.1:4173/", { waitUntil: "domcontentloaded" });
   await mobilePage.waitForFunction(() => {
