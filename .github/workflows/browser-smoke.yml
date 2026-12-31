@@ -1,0 +1,48 @@
+name: Browser smoke test
+
+on:
+  push:
+    branches:
+      - "test/browser-smoke-check"
+    paths:
+      - "app.js"
+      - "index.html"
+      - "movies.json"
+      - "tests/**"
+      - ".github/workflows/browser-smoke.yml"
+  pull_request:
+    paths:
+      - "app.js"
+      - "index.html"
+      - "movies.json"
+      - "tests/**"
+      - ".github/workflows/browser-smoke.yml"
+  workflow_dispatch:
+
+jobs:
+  browser-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install Playwright
+        run: npm install --no-save playwright
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run browser smoke test
+        run: node tests/browser-smoke.mjs
+      - name: Upload visual smoke screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cosmic-visual-smoke
+          path: |
+            cosmic-desktop.png
+            cosmic-mobile.png
+          if-no-files-found: ignore
+          retention-days: 1
