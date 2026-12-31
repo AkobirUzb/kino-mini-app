@@ -82,7 +82,7 @@ try {
   const appSource = await readFile(resolve(root, "app.js"), "utf8");
   const specsMatch = appSource.match(/const galaxySpecs=\[([\s\S]*?)\n  \];/);
   if (!specsMatch) throw new Error("Cosmic galaxy specifications were not found.");
-  const galaxyCount = (specsMatch[1].match(/^\s*\[-?\d/gm) || []).length;
+  const galaxyCount = (specsMatch[1].match(/\[-?\d+\s*,\s*-?\d+\s*,\s*-?\d+/g) || []).length;
   if (galaxyCount !== 14) throw new Error(`Expected 14 distant galaxies, found ${galaxyCount}.`);
   for (const invariant of [
     "galaxyLods.push({center:new THREE.Vector3(cx,cy,cz),radius,galaxyDisc,starDetail,nebula,core})",
