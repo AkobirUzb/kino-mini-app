@@ -55,6 +55,8 @@ try {
   });
 
   await page.goto("http://127.0.0.1:4173/", { waitUntil: "domcontentloaded" });
+  await page.waitForSelector("#loginButton");
+  if (!(await page.locator("#loginButton").isVisible())) throw new Error("Desktop Telegram login button should be visible outside Telegram.");
   await page.waitForFunction(() => {
     const canvas = document.querySelector("#stage canvas");
     return !!canvas && canvas.width > 0 && canvas.height > 0;

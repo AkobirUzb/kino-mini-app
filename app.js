@@ -20,6 +20,39 @@ const profileUsername = document.querySelector("#profileUsername");
 const profileAvatar = document.querySelector("#profileAvatar");
 const favoriteList = document.querySelector("#favoriteList");
 const favoriteButton = document.querySelector("#favoriteButton");
+const loginButton = document.querySelector("#loginButton");
+const logoutButton = document.querySelector("#logoutButton");
+const LOGIN_TOKEN_KEY = "movieBattleworldSession";
+let webSessionToken = "";
+try {
+  const loginFragment = new URLSearchParams(window.location.hash.slice(1));
+  const incomingToken = loginFragment.get("telegram_login") || "";
+  if (/^[A-Za-z0-9_-]{32,128}$/.test(incomingToken)) {
+    sessionStorage.setItem(LOGIN_TOKEN_KEY, incomingToken);
+    webSessionToken = incomingToken;
+    history.replaceState(null, "", window.location.pathname + window.location.search);
+  } else {
+    webSessionToken = sessionStorage.getItem(LOGIN_TOKEN_KEY) || "";
+  }
+} catch { webSessionToken = ""; }
+function hasUserAuth() {
+  return Boolean(window.Telegram?.WebApp?.initData || webSessionToken);
+}
+function getUserAuthHeaders(extra = {}) {
+  const headers = { ...extra };
+  const initData = window.Telegram?.WebApp?.initData || "";
+  if (initData) headers["X-Telegram-Init-Data"] = initData;
+  else if (webSessionToken) headers.Authorization = "Bearer " + webSessionToken;
+  return headers;
+}
+function syncLoginButton() {
+  if (!loginButton) return;
+  loginButton.hidden = Boolean(window.Telegram?.WebApp?.initData || webSessionToken);
+}
+function beginTelegramLogin() {
+  window.location.href = "https://kino-shari-admin-api.akobir-orolov2010.workers.dev/auth/telegram/start";
+}
+
 
 let movies = [];
 let battleworldContinents = [];
@@ -478,6 +511,40 @@ function makeCloudTexture(seed){
   const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=4;return texture;
 }
 
+
+function makePlanetPhysicalMaterial(surfaceMaps,color,radius,seed){
+  const gas=seed===21||seed===22||seed===23;
+  const material=new THREE.MeshPhysicalMaterial({
+    map:surfaceMaps.map,bumpMap:surfaceMaps.bumpMap,bumpScale:radius*.024,
+    color,roughness:gas?.72:.84,metalness:0,clearcoat:.055,clearcoatRoughness:.82,
+    specularIntensity:.28,specularColor:new THREE.Color(0xa8c6e8)
+  });
+  material.onBeforeCompile=shader=>{
+    shader.vertexShader=shader.vertexShader.replace(
+      "#include <common>",
+      "#include <common>\nvarying vec3 vPlanetLocalPosition;"
+    );
+    shader.vertexShader=shader.vertexShader.replace(
+      "#include <begin_vertex>",
+      "#include <begin_vertex>\nvPlanetLocalPosition=normalize(position);"
+    );
+    shader.fragmentShader=shader.fragmentShader.replace(
+      "#include <common>",
+      "#include <common>\nvarying vec3 vPlanetLocalPosition;\nfloat planetHash(vec3 p){p=fract(p*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}\nfloat planetNoise(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);float n000=planetHash(i);float n100=planetHash(i+vec3(1.0,0.0,0.0));float n010=planetHash(i+vec3(0.0,1.0,0.0));float n110=planetHash(i+vec3(1.0,1.0,0.0));float n001=planetHash(i+vec3(0.0,0.0,1.0));float n101=planetHash(i+vec3(1.0,0.0,1.0));float n011=planetHash(i+vec3(0.0,1.0,1.0));float n111=planetHash(i+vec3(1.0,1.0,1.0));float nx00=mix(n000,n100,f.x);float nx10=mix(n010,n110,f.x);float nx01=mix(n001,n101,f.x);float nx11=mix(n011,n111,f.x);return mix(mix(nx00,nx10,f.y),mix(nx01,nx11,f.y),f.z);}"
+    );
+    shader.fragmentShader=shader.fragmentShader.replace(
+      "#include <color_fragment>",
+      "#include <color_fragment>\nfloat planetMacro=planetNoise(vPlanetLocalPosition*34.0);float planetFine=planetNoise(vPlanetLocalPosition*142.0);diffuseColor.rgb*=0.968+planetMacro*0.045+planetFine*0.025;"
+    );
+    shader.fragmentShader=shader.fragmentShader.replace(
+      "#include <roughnessmap_fragment>",
+      "#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor+(planetFine-.5)*.075,.58,1.0);"
+    );
+  };
+  material.customProgramCacheKey=()=> "movie-battleworld-planet-surface-v1-"+seed;
+  return material;
+}
+
 function makeBattleworldTexture(level="countries"){
   const canvas=document.createElement("canvas");canvas.width=BATTLEWORLD_MAP_SIZE.width;canvas.height=BATTLEWORLD_MAP_SIZE.height;
   const ctx=canvas.getContext("2d"),ocean=ctx.createLinearGradient(0,0,canvas.width,canvas.height);
@@ -508,8 +575,15 @@ function updateBattleworldLod(radius){
   movieMeshes.forEach(mesh=>{mesh.visible=movieOpacity>.015;mesh.material.opacity=movieOpacity});
 }
 function addAtmosphere(parent,radius,color,opacity=.22){
-  const glow=new THREE.Mesh(new THREE.SphereGeometry(radius*1.07,40,28),new THREE.MeshBasicMaterial({color,transparent:true,opacity,side:THREE.BackSide,blending:THREE.AdditiveBlending,depthWrite:false}));
+  const material=new THREE.ShaderMaterial({
+    uniforms:{uAtmosphereColor:{value:new THREE.Color(color)},uAtmosphereOpacity:{value:opacity}},
+    vertexShader:"varying vec3 vAtmosphereNormal; varying vec3 vAtmosphereView; void main(){vec4 mvPosition=modelViewMatrix*vec4(position,1.0);vAtmosphereNormal=normalize(normalMatrix*normal);vAtmosphereView=-mvPosition.xyz;gl_Position=projectionMatrix*mvPosition;}",
+    fragmentShader:"uniform vec3 uAtmosphereColor; uniform float uAtmosphereOpacity; varying vec3 vAtmosphereNormal; varying vec3 vAtmosphereView; void main(){float facing=abs(dot(normalize(vAtmosphereNormal),normalize(vAtmosphereView)));float rim=pow(1.0-clamp(facing,0.0,1.0),2.45);float alpha=clamp(rim*uAtmosphereOpacity*1.65,0.0,.72);gl_FragColor=vec4(uAtmosphereColor,alpha);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>}",
+    transparent:true,side:THREE.BackSide,blending:THREE.AdditiveBlending,depthWrite:false,depthTest:true
+  });
+  const glow=new THREE.Mesh(new THREE.SphereGeometry(radius*1.045,64,48),material);
   parent.add(glow);
+  return glow;
 }
 
 function addDeepSpaceDecor(){
@@ -677,7 +751,7 @@ function addCosmicBackdrop(){
     const [distance,radius,color,base,accent,atmosphere]=spec;
     const orbit=new THREE.Group();orbit.rotation.x=.12+(i%3)*.055;orbit.rotation.z=(i-4)*.018;system.add(orbit);
     const surfaceMaps=makePlanetSurface(i+17,base,accent);
-    const planet=new THREE.Mesh(new THREE.SphereGeometry(radius,64,48),new THREE.MeshStandardMaterial({map:surfaceMaps.map,bumpMap:surfaceMaps.bumpMap,bumpScale:radius*.018,color,roughness:.88,metalness:0}));
+    const planet=new THREE.Mesh(new THREE.SphereGeometry(radius,96,64),makePlanetPhysicalMaterial(surfaceMaps,color,radius,i+17));
     planet.position.x=distance;orbit.add(planet);
     let clouds=null;
     if(i===2){clouds=new THREE.Mesh(new THREE.SphereGeometry(radius*1.009,48,36),new THREE.MeshStandardMaterial({map:makeCloudTexture(731),transparent:true,opacity:.72,roughness:1,metalness:0,depthWrite:false}));planet.add(clouds);}
@@ -1105,7 +1179,7 @@ function animate(){
 function openMovie(movie){
   selectedMesh=movie;
   favoriteButton.textContent=favorites.some(x=>x.id===movie.id)?"♥ Sevimlilardan olib tashlash":"♡ Sevimlilarga qo‘shish";
-  favoriteButton.disabled=!window.Telegram?.WebApp?.initData;
+  favoriteButton.disabled=!hasUserAuth();
   detailTitle.textContent=movie.title;
   detailCategory.textContent=movie.category||"KINO";
   const posterUrl=String(movie.poster_url||"").trim();
@@ -1201,7 +1275,7 @@ watchButton.addEventListener("click",async event=>{
   event.preventDefault();
   if(!selectedMesh?.command||watchButton.classList.contains("disabled"))return;
   const initData=window.Telegram?.WebApp?.initData||"";
-  if(!initData){alert("Mini App’ni Telegram bot ichidan oching.");return}
+  if(!hasUserAuth()){beginTelegramLogin();return}
   // Venom videolari yopiq Telegram guruhidagi xabarlarda turadi.
   // Bu yo‘l 3 GB fayllarni Worker orqali yuklab/yuborishni chetlab, Telegram xabarini ochadi.
   if(selectedMesh.command==="/venom"){
@@ -1257,12 +1331,13 @@ watchButton.addEventListener("click",async event=>{
     else window.location.href=groupLink;
     return;
   }
+  if(!initData && webSessionToken){alert("Brauzerda video yuborish yoqilmagan. Ruxsat etilgan tomosha havolasidan foydalaning.");return;}
   watchButton.textContent="YUBORILMOQDA…";
   watchButton.classList.add("disabled");
   try{
     const response=await fetch("https://qasoskorlar-bot-api.akobir-orolov2010.workers.dev/watch",{
       method:"POST",
-      headers:{"Content-Type":"application/json","X-Telegram-Init-Data":initData},
+      headers:getUserAuthHeaders({"Content-Type":"application/json"}),
       body:JSON.stringify({command:selectedMesh.command})
     });
     const data=await response.json();
@@ -1277,12 +1352,12 @@ watchButton.addEventListener("click",async event=>{
 });
 
 favoriteButton.addEventListener("click",async()=>{
-  if(!selectedMesh?.id||!window.Telegram?.WebApp?.initData)return;
+  if(!selectedMesh?.id||!hasUserAuth())return;
   const exists=favorites.some(x=>x.id===selectedMesh.id);
   try{
     const response=await fetch("https://kino-shari-admin-api.akobir-orolov2010.workers.dev/me/favorites"+(exists?"/"+selectedMesh.id:""),{
       method:exists?"DELETE":"POST",
-      headers:{"Content-Type":"application/json","X-Telegram-Init-Data":window.Telegram.WebApp.initData},
+      headers:getUserAuthHeaders({"Content-Type":"application/json"}),
       body:exists?undefined:JSON.stringify({movie_id:selectedMesh.id})
     });
     const data=await response.json();if(!response.ok)throw new Error(data.error||"Saqlashda xatolik");
@@ -1291,18 +1366,19 @@ favoriteButton.addEventListener("click",async()=>{
   }catch(error){alert(error.message)}
 });
 async function loadProfile(){
-  const initData=window.Telegram?.WebApp?.initData||"";
-  if(!initData){profileName.textContent="Telegram ichida oching";profileUsername.textContent="Profil uchun bot orqali kirish kerak.";favoriteList.innerHTML="";return}
+  if(!hasUserAuth()){profileName.textContent="Telegram bilan kiring";profileUsername.textContent="Brauzerda profil va sevimlilar uchun kirish talab qilinadi.";favoriteList.innerHTML="";if(logoutButton)logoutButton.hidden=true;return}
   try{
-    const response=await fetch("https://kino-shari-admin-api.akobir-orolov2010.workers.dev/me",{headers:{"X-Telegram-Init-Data":initData},cache:"no-store"});
-    const data=await response.json();if(!response.ok)throw new Error(data.error||"Profil yuklanmadi");
+    const response=await fetch("https://kino-shari-admin-api.akobir-orolov2010.workers.dev/me",{headers:getUserAuthHeaders(),cache:"no-store"});
+    const data=await response.json();if(response.status===401){const authError=new Error(data.error||"Telegram sessiyasi eskirgan.");authError.authExpired=true;throw authError}if(!response.ok)throw new Error(data.error||"Profil yuklanmadi");
     currentUser=data.user;favorites=data.favorites||[];
     profileName.textContent=[currentUser.first_name,currentUser.last_name].filter(Boolean).join(" ")||"Telegram foydalanuvchisi";
     profileUsername.textContent=currentUser.username?"@"+currentUser.username:"Telegram profili";
     profileAvatar.innerHTML="";
     if(currentUser.photo_url){const img=document.createElement("img");img.src=currentUser.photo_url;img.alt="";profileAvatar.appendChild(img)}else profileAvatar.textContent=(currentUser.first_name||"K").slice(0,1).toUpperCase();
     renderFavorites();
-  }catch(error){profileName.textContent="Profil yuklanmadi";profileUsername.textContent=error.message}
+    if(logoutButton)logoutButton.hidden=!webSessionToken;
+    syncLoginButton();
+  }catch(error){if(webSessionToken&&error.authExpired){webSessionToken="";try{sessionStorage.removeItem(LOGIN_TOKEN_KEY)}catch{}syncLoginButton();}if(logoutButton)logoutButton.hidden=true;profileName.textContent="Profil yuklanmadi";profileUsername.textContent=error.message}
 }
 function renderFavorites(){
   favoriteList.innerHTML="";
@@ -1315,6 +1391,37 @@ function renderFavorites(){
   });
 }
 profileButton.addEventListener("click",()=>{profilePanel.hidden=!profilePanel.hidden;if(!profilePanel.hidden)loadProfile()});
+loginButton?.addEventListener("click", beginTelegramLogin);
+logoutButton?.addEventListener("click", async () => {
+  if (webSessionToken) {
+    try {
+      await fetch("https://kino-shari-admin-api.akobir-orolov2010.workers.dev/auth/telegram/logout", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + webSessionToken }
+      });
+    } catch {}
+  }
+  webSessionToken = "";
+  try { sessionStorage.removeItem(LOGIN_TOKEN_KEY); } catch {}
+  favorites = [];
+  currentUser = null;
+  syncLoginButton();
+  await loadProfile();
+});
+syncLoginButton();
+if(webSessionToken)loadProfile();
+const loginError = new URLSearchParams(window.location.search).get("telegram_login_error");
+if (loginError && loginButton) {
+  const messages = {
+    not_configured: "Login hali sozlanmagan",
+    denied: "Kirish bekor qilindi",
+    invalid_response: "Login javobi noto‘g‘ri",
+    expired: "Login muddati tugadi",
+    login_failed: "Kirish amalga oshmadi"
+  };
+  loginButton.title = messages[loginError] || "Telegram orqali qayta urinib ko‘ring";
+}
+
 function closeMovie(){detailBackdrop.classList.remove("open")}
 function renderCategories(){
   categoryList.innerHTML="";

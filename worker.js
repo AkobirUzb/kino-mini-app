@@ -279,29 +279,188 @@ async function telegramUser(request, env) {
   return user;
 }
 
-async function ensureUser(request, env) {
-  const user = await telegramUser(request, env);
 
+const TELEGRAM_OIDC_ISSUER = "https://oauth.telegram.org";
+const TELEGRAM_OIDC_JWKS = TELEGRAM_OIDC_ISSUER + "/.well-known/jwks.json";
+const TELEGRAM_OIDC_REDIRECT_URI = "https://kino-shari-admin-api.akobir-orolov2010.workers.dev/auth/telegram/callback";
+const BATTLEWORLD_SITE_ORIGIN = "https://akobiruzb.github.io";
+function base64UrlEncode(bytes) {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+function base64UrlDecode(value) {
+  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = normalized + "=".repeat((4 - normalized.length % 4) % 4);
+  const binary = atob(padded);
+  return Uint8Array.from(binary, character => character.charCodeAt(0));
+}
+function randomBase64Url(byteLength) {
+  return base64UrlEncode(crypto.getRandomValues(new Uint8Array(byteLength)));
+}
+async function verifyTelegramIdToken(idToken, clientId, expectedNonce) {
+  if (typeof idToken !== "string" || idToken.length > 16384) throw new Error("OIDC_TOKEN_INVALID");
+  const parts = idToken.split(".");
+  if (parts.length !== 3) throw new Error("OIDC_TOKEN_INVALID");
+  let header, claims;
+  try {
+    header = JSON.parse(new TextDecoder().decode(base64UrlDecode(parts[0])));
+    claims = JSON.parse(new TextDecoder().decode(base64UrlDecode(parts[1])));
+  } catch { throw new Error("OIDC_TOKEN_INVALID"); }
+  if (header.alg !== "RS256" || typeof header.kid !== "string") throw new Error("OIDC_ALGORITHM_INVALID");
+  const jwksResponse = await fetch(TELEGRAM_OIDC_JWKS, {
+    headers: { "Accept": "application/json" },
+    cf: { cacheTtl: 300, cacheEverything: true }
+  });
+  if (!jwksResponse.ok) throw new Error("OIDC_KEYS_UNAVAILABLE");
+  const jwks = await jwksResponse.json();
+  const jwk = Array.isArray(jwks.keys) ? jwks.keys.find(key =>
+    key.kid === header.kid && key.kty === "RSA" && (!key.use || key.use === "sig")
+  ) : null;
+  if (!jwk) throw new Error("OIDC_KEY_NOT_FOUND");
+  const publicKey = await crypto.subtle.importKey(
+    "jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]
+  );
+  const validSignature = await crypto.subtle.verify(
+    "RSASSA-PKCS1-v1_5", publicKey, base64UrlDecode(parts[2]),
+    new TextEncoder().encode(parts[0] + "." + parts[1])
+  );
+  if (!validSignature) throw new Error("OIDC_SIGNATURE_INVALID");
+  const now = Math.floor(Date.now() / 1000);
+  const audienceValid = typeof claims.aud === "string"
+    ? claims.aud === clientId
+    : Array.isArray(claims.aud) && claims.aud.includes(clientId);
+  if (typeof claims.sub !== "string" || !claims.sub ||
+      (Array.isArray(claims.aud) && claims.aud.length > 1 && claims.azp !== clientId) ||
+      claims.iss !== TELEGRAM_OIDC_ISSUER || !audienceValid ||
+      typeof claims.exp !== "number" || claims.exp <= now ||
+      typeof claims.iat !== "number" || claims.iat > now + 30 ||
+      claims.nonce !== expectedNonce) throw new Error("OIDC_CLAIMS_INVALID");
+  const telegramId = claims.id === undefined ? claims.sub : claims.id;
+  if (!/^[0-9]{1,16}$/.test(String(telegramId || ""))) throw new Error("OIDC_USER_INVALID");
+  return { claims, telegramId: String(telegramId) };
+}
+async function telegramLoginStart(env) {
+  const clientId = env.TELEGRAM_LOGIN_CLIENT_ID;
+  if (!clientId || !env.TELEGRAM_LOGIN_CLIENT_SECRET) {
+    return Response.redirect(BATTLEWORLD_SITE_ORIGIN + "/?telegram_login_error=not_configured", 302);
+  }
+  const state = randomBase64Url(32);
+  const verifier = randomBase64Url(64);
+  const nonce = randomBase64Url(32);
+  const challengeDigest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
+  const challenge = base64UrlEncode(new Uint8Array(challengeDigest));
+  await env.DB.prepare("DELETE FROM telegram_login_states WHERE expires_at <= datetime('now')").run();
   await env.DB.prepare(
-    `INSERT INTO users
-      (telegram_id, first_name, last_name, username, photo_url)
-     VALUES (?, ?, ?, ?, ?)
-     ON CONFLICT(telegram_id) DO UPDATE SET
-       first_name=excluded.first_name,
-       last_name=excluded.last_name,
-       username=excluded.username,
-       photo_url=excluded.photo_url,
-       updated_at=CURRENT_TIMESTAMP`
-  )
-    .bind(
-      String(user.id),
-      user.first_name || "",
-      user.last_name || "",
-      user.username || "",
-      user.photo_url || ""
-    )
-    .run();
+    "INSERT INTO telegram_login_states (state_hash, code_verifier, nonce, expires_at) VALUES (?, ?, ?, datetime('now', '+5 minutes'))"
+  ).bind(await sha256(state), verifier, nonce).run();
+  const authUrl = new URL(TELEGRAM_OIDC_ISSUER + "/auth");
+  authUrl.searchParams.set("client_id", String(clientId));
+  authUrl.searchParams.set("redirect_uri", TELEGRAM_OIDC_REDIRECT_URI);
+  authUrl.searchParams.set("response_type", "code");
+  authUrl.searchParams.set("scope", "openid profile");
+  authUrl.searchParams.set("state", state);
+  authUrl.searchParams.set("nonce", nonce);
+  authUrl.searchParams.set("code_challenge", challenge);
+  authUrl.searchParams.set("code_challenge_method", "S256");
+  return Response.redirect(authUrl.toString(), 302);
+}
+async function telegramLoginCallback(request, env, url) {
+  if (url.searchParams.get("error")) {
+    return Response.redirect(BATTLEWORLD_SITE_ORIGIN + "/?telegram_login_error=denied", 302);
+  }
+  const code = url.searchParams.get("code") || "";
+  const state = url.searchParams.get("state") || "";
+  if (!code || code.length > 2048 || !/^[A-Za-z0-9_-]{32,128}$/.test(state)) {
+    return Response.redirect(BATTLEWORLD_SITE_ORIGIN + "/?telegram_login_error=invalid_response", 302);
+  }
+  if (!env.TELEGRAM_LOGIN_CLIENT_ID || !env.TELEGRAM_LOGIN_CLIENT_SECRET) {
+    return Response.redirect(BATTLEWORLD_SITE_ORIGIN + "/?telegram_login_error=not_configured", 302);
+  }
+  try {
+    const stateHash = await sha256(state);
+    const loginState = await env.DB.prepare(
+      "DELETE FROM telegram_login_states WHERE state_hash = ? AND expires_at > datetime('now') RETURNING code_verifier, nonce"
+    ).bind(stateHash).first();
+    if (!loginState?.code_verifier || !loginState?.nonce) {
+      return Response.redirect(BATTLEWORLD_SITE_ORIGIN + "/?telegram_login_error=expired", 302);
+    }
+    const form = new URLSearchParams({
+      grant_type: "authorization_code", code, redirect_uri: TELEGRAM_OIDC_REDIRECT_URI,
+      client_id: String(env.TELEGRAM_LOGIN_CLIENT_ID), code_verifier: loginState.code_verifier
+    });
+    const basicBytes = new TextEncoder().encode(
+      String(env.TELEGRAM_LOGIN_CLIENT_ID) + ":" + String(env.TELEGRAM_LOGIN_CLIENT_SECRET)
+    );
+    let basicBinary = "";
+    for (const byte of basicBytes) basicBinary += String.fromCharCode(byte);
+    const tokenResponse = await fetch(TELEGRAM_OIDC_ISSUER + "/token", {
+      method: "POST",
+      headers: {
+        "Authorization": "Basic " + btoa(basicBinary),
+        "Content-Type": "application/x-www-form-urlencoded",
+        "Accept": "application/json"
+      },
+      body: form.toString()
+    });
+    if (!tokenResponse.ok) throw new Error("OIDC_TOKEN_EXCHANGE_FAILED");
+    const tokenData = await tokenResponse.json();
+    const verified = await verifyTelegramIdToken(
+      tokenData.id_token, String(env.TELEGRAM_LOGIN_CLIENT_ID), loginState.nonce
+    );
+    const claims = verified.claims;
+    const fullName = String(claims.name || "").trim();
+    const firstName = String(claims.given_name || fullName.split(/\s+/)[0] || "").slice(0, 256);
+    const lastName = String(claims.family_name || fullName.split(/\s+/).slice(1).join(" ") || "").slice(0, 256);
+    const username = String(claims.preferred_username || "").replace(/^@/, "").slice(0, 64);
+    const photoUrl = typeof claims.picture === "string" && /^https:\/\//i.test(claims.picture)
+      ? claims.picture.slice(0, 2048) : "";
+    await env.DB.prepare(
+      "INSERT INTO users (telegram_id, first_name, last_name, username, photo_url) VALUES (?, ?, ?, ?, ?) ON CONFLICT(telegram_id) DO UPDATE SET first_name=excluded.first_name, last_name=excluded.last_name, username=excluded.username, photo_url=excluded.photo_url, updated_at=CURRENT_TIMESTAMP"
+    ).bind(verified.telegramId, firstName, lastName, username, photoUrl).run();
+    const sessionToken = randomBase64Url(32);
+    await env.DB.prepare(
+      "INSERT INTO user_sessions (token_hash, telegram_id, expires_at) VALUES (?, ?, datetime('now', '+12 hours'))"
+    ).bind(await sha256(sessionToken), verified.telegramId).run();
+    const destination = new URL(BATTLEWORLD_SITE_ORIGIN + "/");
+    destination.hash = "telegram_login=" + sessionToken;
+    return Response.redirect(destination.toString(), 302);
+  } catch (error) {
+    console.error("Telegram OIDC login failed:", String(error?.message || "unknown").slice(0, 80));
+    return Response.redirect(BATTLEWORLD_SITE_ORIGIN + "/?telegram_login_error=login_failed", 302);
+  }
+}
+async function authenticatedUser(request, env) {
+  const initData = request.headers.get("X-Telegram-Init-Data") || "";
+  if (initData) return telegramUser(request, env);
+  const authorization = request.headers.get("Authorization") || "";
+  const match = authorization.match(/^Bearer\s+([A-Za-z0-9_-]{32,128})$/i);
+  if (!match) throw new Error("WEB_SESSION_REQUIRED");
+  const tokenHash = await sha256(match[1]);
+  const session = await env.DB.prepare(
+    "SELECT telegram_id FROM user_sessions WHERE token_hash = ? AND expires_at > datetime('now')"
+  ).bind(tokenHash).first();
+  if (!session?.telegram_id) throw new Error("WEB_SESSION_INVALID");
+  const user = await env.DB.prepare(
+    "SELECT telegram_id, first_name, last_name, username, photo_url FROM users WHERE telegram_id = ?"
+  ).bind(String(session.telegram_id)).first();
+  if (!user) throw new Error("WEB_SESSION_INVALID");
+  return {
+    id: String(user.telegram_id), first_name: user.first_name || "",
+    last_name: user.last_name || "", username: user.username || "", photo_url: user.photo_url || ""
+  };
+}
 
+async function ensureUser(request, env) {
+  const initData = request.headers.get("X-Telegram-Init-Data") || "";
+  if (!initData) return authenticatedUser(request, env);
+  const user = await telegramUser(request, env);
+  await env.DB.prepare(
+    "INSERT INTO users (telegram_id, first_name, last_name, username, photo_url) VALUES (?, ?, ?, ?, ?) ON CONFLICT(telegram_id) DO UPDATE SET first_name=excluded.first_name, last_name=excluded.last_name, username=excluded.username, photo_url=excluded.photo_url, updated_at=CURRENT_TIMESTAMP"
+  ).bind(
+    String(user.id), user.first_name || "", user.last_name || "",
+    user.username || "", user.photo_url || ""
+  ).run();
   return user;
 }
 
@@ -372,6 +531,22 @@ export default {
     const url = new URL(request.url);
 
     try {
+      if (request.method === "GET" && url.pathname === "/auth/telegram/start") {
+        return await telegramLoginStart(env);
+      }
+      if (request.method === "GET" && url.pathname === "/auth/telegram/callback") {
+        return await telegramLoginCallback(request, env, url);
+      }
+      if (request.method === "POST" && url.pathname === "/auth/telegram/logout") {
+        const authorization = request.headers.get("Authorization") || "";
+        const match = authorization.match(/^Bearer\s+([A-Za-z0-9_-]{32,128})$/i);
+        if (match) {
+          await env.DB.prepare("DELETE FROM user_sessions WHERE token_hash = ?")
+            .bind(await sha256(match[1])).run();
+        }
+        return json({ ok: true });
+      }
+
       // USER PROFILE VA FAVORITES
       if (url.pathname === "/me" || url.pathname.startsWith("/me/")) {
         const user = await ensureUser(request, env);
@@ -1044,6 +1219,16 @@ export default {
     } catch (error) {
       if (error instanceof SyntaxError) {
         return json({ error: "So‘rov JSON formati noto‘g‘ri." }, 400);
+      }
+      if (error instanceof Error && [
+        "WEB_SESSION_REQUIRED",
+        "WEB_SESSION_INVALID",
+        "Telegram Mini App ma'lumoti topilmadi. Bot ichidan oching.",
+        "Telegram tasdiqlash ma'lumoti noto'g'ri.",
+        "Telegram foydalanuvchisi aniqlanmadi.",
+        "Telegram sessiyasi eskirgan yoki noto'g'ri. Mini App'ni qayta oching."
+      ].includes(error.message)) {
+        return json({ error: "Telegram orqali kirish talab qilinadi. Qayta kiring." }, 401);
       }
 
       if (error instanceof Error && [
