@@ -31,7 +31,7 @@ let activeCategory = "Barchasi";
 let scene, camera, renderer, globe, starField, moonOrbit, cosmicClock, cosmicBackdrop;
 let animationFrameId=0;
 let pointers = new Map(), lastX = 0, lastY = 0, velocityX = 0, velocityY = 0, pinchStart = 0, pinchZoom = 0, pointerMoved = false;
-let cameraYaw = 0, cameraPitch = 0.08, cameraVelocityX = 0, cameraVelocityY = 0;
+let cameraYaw = 0, cameraPitch = 0.82, cameraVelocityX = 0, cameraVelocityY = 0;
 let pinchDistance = 0, targetZoom = 24.4, selectedMesh = null;
 const raycaster = new THREE.Raycaster();
 const pointerNdc = new THREE.Vector2();
@@ -759,7 +759,6 @@ function init3D(){
   const lodTextures={continents:makeBattleworldTexture("continents"),countries:makeBattleworldTexture("countries"),detail:makeBattleworldTexture("detail")};
   const sphere=new THREE.Mesh(new THREE.SphereGeometry(9.8,96,64),new THREE.MeshStandardMaterial({map:lodTextures.countries,color:0xffffff,roughness:.86,metalness:.08}));
   globe.userData.lodTextures=lodTextures;globe.userData.surface=sphere;globe.add(sphere);
-  const wire=new THREE.Mesh(new THREE.SphereGeometry(9.86,48,32),new THREE.MeshBasicMaterial({color:0x8eb4d5,wireframe:true,transparent:true,opacity:.025}));globe.add(wire);
   makeStars();
   addCosmicBackdrop();
   cosmicClock = new THREE.Clock();
