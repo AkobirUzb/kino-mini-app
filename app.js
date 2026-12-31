@@ -507,6 +507,7 @@ function makeGalaxyTexture(seed,arms){
 
 function addOuterUniverse(){
   const universe=new THREE.Group();
+  const galaxyLods=[];
   const galaxySpecs=[
     [-78000,72000,185000,0x9b79ff,15000,3],[78000,62000,172000,0x5daeff,18000,4],
     [-72000,-82000,205000,0xff8fc8,12500,3],[72000,-92000,198000,0x67e3d4,16500,4],
@@ -532,11 +533,13 @@ function addOuterUniverse(){
     const geometry=new THREE.BufferGeometry();
     geometry.setAttribute("position",new THREE.Float32BufferAttribute(positions,3));
     geometry.setAttribute("color",new THREE.Float32BufferAttribute(colors,3));
-    universe.add(new THREE.Points(geometry,new THREE.PointsMaterial({size:480,vertexColors:true,transparent:true,opacity:.76,depthWrite:false,sizeAttenuation:true})));
+    const starDetail=new THREE.Points(geometry,new THREE.PointsMaterial({size:480,vertexColors:true,transparent:true,opacity:.76,depthWrite:false,sizeAttenuation:true}));
+    universe.add(starDetail);
     const nebula=new THREE.Sprite(new THREE.SpriteMaterial({map:makeGlowTexture("rgba(255,255,255,.8)","rgba(255,255,255,0)"),color,transparent:true,opacity:.16,blending:THREE.AdditiveBlending,depthWrite:false}));
     nebula.position.set(cx,cy,cz);nebula.scale.set(radius*3.8,radius*2.4,1);universe.add(nebula);
     const core=new THREE.Sprite(new THREE.SpriteMaterial({map:makeGlowTexture("rgba(255,255,255,.9)","rgba(255,255,255,0)"),color,transparent:true,opacity:.34,blending:THREE.AdditiveBlending,depthWrite:false}));
     core.position.set(cx,cy,cz);core.scale.set(radius*.72,radius*.72,1);universe.add(core);
+    galaxyLods.push({center:new THREE.Vector3(cx,cy,cz),radius,galaxyDisc,starDetail,nebula,core});
   });
   function makeSingularity(x,color,glowColor,isWhite){
     const hole=new THREE.Group();hole.position.set(x,0,132000);
@@ -553,7 +556,7 @@ function addOuterUniverse(){
   }
   const blackHole=makeSingularity(-50000,0xffa45f,0x7c9dff,false);
   const whiteHole=makeSingularity(50000,0xe9f4ff,0x9edcff,true);
-  scene.add(universe);return {universe,blackHole,whiteHole};
+  scene.add(universe);return {universe,blackHole,whiteHole,galaxyLods};
 }
 
 function addCosmicBackdrop(){
@@ -862,6 +865,26 @@ function pickMovie(e){
   raycaster.setFromCamera(pointerNdc,camera);const hits=raycaster.intersectObjects(movieMeshes,false);
   if(hits.length){const mesh=hits[0].object;const worldNormal=mesh.userData.normal.clone().applyQuaternion(globe.quaternion);if(worldNormal.dot(camera.position.clone().normalize())>-.15)openMovie(mesh.userData.movie)}
 }
+function updateCosmicLod(cameraPosition){
+  if(!cosmicBackdrop)return;
+  const localSystemPosition=cosmicBackdrop.system.getWorldPosition(new THREE.Vector3());
+  const localDistance=cameraPosition.distanceTo(localSystemPosition);
+  const localSystemVisible=localDistance<260;
+  cosmicBackdrop.system.visible=localSystemVisible;
+  cosmicBackdrop.ship.visible=localDistance<220;
+  cosmicBackdrop.lowerNebula.visible=localDistance<260;
+  cosmicBackdrop.deepSpace.visible=localDistance<1800;
+  cosmicBackdrop.distantSystems.visible=localDistance>900;
+  cosmicBackdrop.outerUniverse.galaxyLods.forEach(item=>{
+    const distance=cameraPosition.distanceTo(item.center);
+    const showFineDetail=distance<item.radius*8;
+    item.galaxyDisc.visible=!showFineDetail;
+    item.starDetail.visible=showFineDetail;
+    item.nebula.visible=showFineDetail;
+    item.core.visible=showFineDetail;
+  });
+}
+
 function animate(){
   if(document.hidden||!renderer){animationFrameId=0;return;}
   animationFrameId=requestAnimationFrame(animate);
@@ -876,6 +899,7 @@ function animate(){
   camera.lookAt(0,0,0);
   updateZoomControl();
   updateBattleworldLod(camera.position.length());
+  updateCosmicLod(camera.position);
   globe.rotation.y+=.00022;
   starField.rotation.y+=.000018;
   starField.children.forEach(layer=>{const t=cosmicClock.getElapsedTime()*layer.userData.twinkleSpeed+layer.userData.twinklePhase;layer.material.opacity=layer.userData.baseOpacity*(.82+.18*Math.sin(t));});
