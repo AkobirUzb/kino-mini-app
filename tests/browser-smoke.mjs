@@ -78,6 +78,24 @@ try {
     throw new Error("Menu did not close with Escape.");
   }
 
+  // Static invariants for the cosmic distance-based LOD wiring.
+  const appSource = await readFile(resolve(root, "app.js"), "utf8");
+  const specsMatch = appSource.match(/const galaxySpecs=\[([\s\S]*?)\n  \];/);
+  if (!specsMatch) throw new Error("Cosmic galaxy specifications were not found.");
+  const galaxyCount = (specsMatch[1].match(/^\s*\[-?\d/gm) || []).length;
+  if (galaxyCount !== 14) throw new Error(`Expected 14 distant galaxies, found ${galaxyCount}.`);
+  for (const invariant of [
+    "galaxyLods.push({center:new THREE.Vector3(cx,cy,cz),radius,galaxyDisc,starDetail,nebula,core})",
+    "const showFineDetail=distance<item.radius*8",
+    "item.galaxyDisc.visible=!showFineDetail",
+    "item.starDetail.visible=showFineDetail",
+    "item.nebula.visible=showFineDetail",
+    "item.core.visible=showFineDetail",
+    "updateCosmicLod(camera.position)"
+  ]) {
+    if (!appSource.includes(invariant)) throw new Error(`Missing cosmic LOD invariant: ${invariant}`);
+  }
+
   if (pageErrors.length || consoleErrors.length) {
     throw new Error(JSON.stringify({ pageErrors, consoleErrors }, null, 2));
   }
