@@ -749,7 +749,7 @@ function addCosmicBackdrop(){
 }
 function init3D(){
   scene=new THREE.Scene();scene.background=new THREE.Color("#101a35");
-  camera=new THREE.PerspectiveCamera(innerWidth<700?60:42,innerWidth/innerHeight,.1,600000);if(innerWidth<700)targetZoom=26.4;camera.position.set(0,0,targetZoom);
+  camera=new THREE.PerspectiveCamera(innerWidth<700?60:42,innerWidth/innerHeight,.1,600000);camera.position.set(0,0,targetZoom);
   renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:"high-performance",logarithmicDepthBuffer:true});
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;stage.appendChild(renderer.domElement);
   scene.add(new THREE.AmbientLight(0x9eb8df,1.4));
@@ -759,7 +759,7 @@ function init3D(){
   const lodTextures={continents:makeBattleworldTexture("continents"),countries:makeBattleworldTexture("countries"),detail:makeBattleworldTexture("detail")};
   const sphere=new THREE.Mesh(new THREE.SphereGeometry(9.8,96,64),new THREE.MeshStandardMaterial({map:lodTextures.countries,color:0xffffff,roughness:.86,metalness:.08}));
   globe.userData.lodTextures=lodTextures;globe.userData.surface=sphere;globe.add(sphere);
-  const wire=new THREE.Mesh(new THREE.SphereGeometry(9.86,48,32),new THREE.MeshBasicMaterial({color:0x8eb4d5,wireframe:true,transparent:true,opacity:.09}));globe.add(wire);
+  const wire=new THREE.Mesh(new THREE.SphereGeometry(9.86,48,32),new THREE.MeshBasicMaterial({color:0x8eb4d5,wireframe:true,transparent:true,opacity:.025}));globe.add(wire);
   makeStars();
   addCosmicBackdrop();
   cosmicClock = new THREE.Clock();
