@@ -79,34 +79,85 @@ async function recordApiError(env, request, error) {
   }
 }
 
-function cleanMovie(body) {
-  const title = String(body.title || "").trim();
-  const command = String(body.command || "").trim();
+function isPositiveSafeInteger(value) {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
+}
 
-  if (!title || !/^\/[a-zA-Z0-9_]+$/.test(command)) {
-    throw new Error("Kino nomi va to‘g‘ri bot buyrug‘i shart.");
+function cleanMovie(body) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    throw new Error("So‘rov ma’lumoti noto‘g‘ri.");
+  }
+  if (typeof body.title !== "string" || typeof body.command !== "string") {
+    throw new Error("Kino nomi va bot buyrug‘i matn bo‘lishi kerak.");
+  }
+
+  const title = body.title.trim();
+  const command = body.command.trim();
+  if (!title || title.length > 200 || !/^\/[a-zA-Z0-9_]+$/.test(command) || command.length > 64) {
+    throw new Error("Kino nomi yoki bot buyrug‘i noto‘g‘ri.");
+  }
+
+  const category = typeof body.category === "string" ? body.category.trim() : "Other";
+  const description = typeof body.description === "string" ? body.description.trim() : "";
+  const posterUrl = typeof body.poster_url === "string" ? body.poster_url.trim() : "";
+  const releaseYear = body.release_year === null || body.release_year === "" || body.release_year === undefined
+    ? null
+    : (typeof body.release_year === "number" || typeof body.release_year === "string"
+      ? Number(body.release_year) : NaN);
+  const sortOrder = body.sort_order === null || body.sort_order === "" || body.sort_order === undefined
+    ? 0
+    : (typeof body.sort_order === "number" || typeof body.sort_order === "string"
+      ? Number(body.sort_order) : NaN);
+  const points = body.polygon_points === undefined
+    ? [[0, 0], [100, 0], [100, 100], [0, 100]]
+    : body.polygon_points;
+  const crop = body.crop_settings === undefined ? {} : body.crop_settings;
+
+  if (category.length > 80 || description.length > 10000 || posterUrl.length > 2048) {
+    throw new Error("Kino maydonlaridan biri ruxsat etilgan uzunlikdan oshdi.");
+  }
+  if (releaseYear !== null && (!Number.isSafeInteger(releaseYear) || releaseYear < 1888 || releaseYear > 2200)) {
+    throw new Error("Chiqarilgan yil noto‘g‘ri.");
+  }
+  if (!Number.isSafeInteger(sortOrder) || Math.abs(sortOrder) > 1000000) {
+    throw new Error("Saralash tartibi noto‘g‘ri.");
+  }
+  if (!Array.isArray(points) || points.length < 3 || points.length > 200 ||
+      points.some(point => !Array.isArray(point) || point.length !== 2 ||
+        typeof point[0] !== "number" || !Number.isFinite(point[0]) ||
+        typeof point[1] !== "number" || !Number.isFinite(point[1]) ||
+        point[0] < 0 || point[0] > 100 ||
+        point[1] < 0 || point[1] > 100)) {
+    throw new Error("Banner koordinatalari noto‘g‘ri.");
+  }
+  if (!crop || typeof crop !== "object" || Array.isArray(crop) ||
+      JSON.stringify(crop).length > 10000) {
+    throw new Error("Crop sozlamalari noto‘g‘ri.");
+  }
+  const cropZoom = crop.zoom === undefined ? 1 : crop.zoom;
+  const cropX = crop.x === undefined ? 0 : crop.x;
+  const cropY = crop.y === undefined ? 0 : crop.y;
+  if (typeof cropZoom !== "number" || !Number.isFinite(cropZoom) || cropZoom < 1 || cropZoom > 3 ||
+      typeof cropX !== "number" || !Number.isFinite(cropX) || cropX < -100 || cropX > 100 ||
+      typeof cropY !== "number" || !Number.isFinite(cropY) || cropY < -100 || cropY > 100) {
+    throw new Error("Crop qiymatlari ruxsat etilgan oraliqda emas.");
+  }
+  if (body.is_active !== undefined && ![0, 1, true, false].includes(body.is_active)) {
+    throw new Error("Faollik qiymati noto‘g‘ri.");
   }
 
   return {
     title,
     command,
-    category: String(body.category || "Other").trim() || "Other",
-    description: String(body.description || "").trim(),
-    release_year: body.release_year ? Number(body.release_year) : null,
-    poster_url: String(body.poster_url || "").trim(),
+    category: category || "Other",
+    description,
+    release_year: releaseYear,
+    poster_url: posterUrl,
     banner_shape: body.banner_shape === "custom" ? "custom" : "rectangle",
-    polygon_points: JSON.stringify(
-      Array.isArray(body.polygon_points)
-        ? body.polygon_points
-        : [[0, 0], [100, 0], [100, 100], [0, 100]]
-    ),
-    crop_settings: JSON.stringify(
-      body.crop_settings && typeof body.crop_settings === "object"
-        ? body.crop_settings
-        : {}
-    ),
-    sort_order: Number(body.sort_order || 0),
-    is_active: body.is_active === 0 ? 0 : 1
+    polygon_points: JSON.stringify(points),
+    crop_settings: JSON.stringify(crop),
+    sort_order: sortOrder,
+    is_active: body.is_active === 0 || body.is_active === false ? 0 : 1
   };
 }
 
@@ -185,12 +236,16 @@ async function telegramUser(request, env) {
   }
 
   const authDate = Number(params.get("auth_date") || 0);
+  const nowSeconds = Date.now() / 1000;
 
+  // Reject stale and implausibly future-dated Telegram init data.
   if (
-    !authDate ||
-    Math.abs(Date.now() / 1000 - authDate) > 86400
+    !Number.isSafeInteger(authDate) ||
+    authDate < 1 ||
+    authDate > nowSeconds + 30 ||
+    nowSeconds - authDate > 86400
   ) {
-    throw new Error("Telegram sessiyasi eskirgan. Mini App'ni qayta oching.");
+    throw new Error("Telegram sessiyasi eskirgan yoki noto'g'ri. Mini App'ni qayta oching.");
   }
 
   let user;
@@ -201,8 +256,24 @@ async function telegramUser(request, env) {
     throw new Error("Telegram foydalanuvchi ma'lumoti noto'g'ri.");
   }
 
-  if (!user || !user.id) {
+  const validTelegramId =
+    (typeof user?.id === "number" && Number.isSafeInteger(user.id) && user.id > 0) ||
+    (typeof user?.id === "string" && /^\d{1,16}$/.test(user.id) &&
+      Number.isSafeInteger(Number(user.id)) && Number(user.id) > 0);
+  if (!user || typeof user !== "object" || Array.isArray(user) || !validTelegramId) {
     throw new Error("Telegram foydalanuvchisi aniqlanmadi.");
+  }
+
+  for (const [field, maxLength] of [
+    ["first_name", 256],
+    ["last_name", 256],
+    ["username", 64],
+    ["photo_url", 2048]
+  ]) {
+    if (user[field] !== undefined &&
+        (typeof user[field] !== "string" || user[field].length > maxLength)) {
+      throw new Error("Telegram foydalanuvchi ma'lumoti noto'g'ri.");
+    }
   }
 
   return user;
@@ -340,9 +411,12 @@ export default {
           url.pathname === "/me/favorites"
         ) {
           const body = await request.json();
-          const movieId = Number(body.movie_id);
+          if (!body || typeof body !== "object" || Array.isArray(body)) {
+            return json({ error: "So‘rov ma’lumoti noto‘g‘ri." }, 400);
+          }
+          const movieId = body.movie_id;
 
-          if (!Number.isInteger(movieId) || movieId < 1) {
+          if (!isPositiveSafeInteger(movieId)) {
             return json({ error: "Kino ID noto'g'ri." }, 400);
           }
 
@@ -370,10 +444,14 @@ export default {
         );
 
         if (request.method === "DELETE" && favMatch) {
+          const movieId = Number(favMatch[1]);
+          if (!isPositiveSafeInteger(movieId)) {
+            return json({ error: "Kino ID noto'g'ri." }, 400);
+          }
           await env.DB.prepare(
             "DELETE FROM favorites WHERE telegram_id = ? AND movie_id = ?"
           )
-            .bind(String(user.id), Number(favMatch[1]))
+            .bind(String(user.id), movieId)
             .run();
 
           return json({ ok: true });
@@ -395,12 +473,18 @@ export default {
           await env.DB.prepare("UPDATE continents SET map_polygon=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(continentId).run();
           return json({ ok: true, continent_id: continentId, map_polygon: null });
         }
-        const points = body?.points;
+        if (!body || typeof body !== "object" || Array.isArray(body)) {
+          return json({ error: "So‘rov ma’lumoti noto‘g‘ri." }, 400);
+        }
+        const points = body.points;
         if (!Array.isArray(points) || points.length < 3 || points.length > 200 ||
-            points.some(p => !Array.isArray(p) || p.length !== 2 || !Number.isFinite(Number(p[0])) || !Number.isFinite(Number(p[1])) || Number(p[0]) < 0 || Number(p[0]) > 2048 || Number(p[1]) < 0 || Number(p[1]) > 1024)) {
+            points.some(p => !Array.isArray(p) || p.length !== 2 ||
+              typeof p[0] !== "number" || !Number.isFinite(p[0]) ||
+              typeof p[1] !== "number" || !Number.isFinite(p[1]) ||
+              p[0] < 0 || p[0] > 2048 || p[1] < 0 || p[1] > 1024)) {
           return json({ error: "Chegara 3–200 ta to'g'ri koordinatadan iborat bo'lishi kerak." }, 400);
         }
-        const normalized = points.map(p => [Number(p[0]), Number(p[1])]);
+        const normalized = points;
         const area = Math.abs(normalized.reduce((sum,p,i)=>{const q=normalized[(i+1)%normalized.length];return sum+p[0]*q[1]-q[0]*p[1]},0))/2;
         if (area < 500) return json({ error: "Qit'a shakli juda kichik yoki buzilgan." }, 400);
         const orient=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
@@ -556,9 +640,17 @@ export default {
       // CREATE A BATTLEWORLD COUNTRY
       if (request.method === "POST" && url.pathname === "/countries") {
         const body = await request.json();
-        const name = String(body?.name || "").trim();
-        const continentId = Number(body?.continent_id);
-        const slug = String(body?.slug || name)
+        if (!body || typeof body !== "object" || Array.isArray(body) ||
+            typeof body.name !== "string" ||
+            typeof body.continent_id !== "number" ||
+            !Number.isSafeInteger(body.continent_id) || body.continent_id < 1 ||
+            (body.slug !== undefined && typeof body.slug !== "string") ||
+            (body.description !== undefined && typeof body.description !== "string")) {
+          return json({ error: "Davlat ma'lumotlari noto'g'ri." }, 400);
+        }
+        const name = body.name.trim();
+        const continentId = body.continent_id;
+        const slug = String(body.slug || name)
           .normalize("NFKD")
           .replace(/[\u0300-\u036f]/g, "")
           .toLowerCase()
@@ -606,8 +698,10 @@ export default {
             !Object.prototype.hasOwnProperty.call(body, "continent_id")) {
           return json({ error: "continent_id maydoni yuborilishi shart." }, 400);
         }
-        const continentId = body.continent_id === null || body.continent_id === ""
-          ? null : Number(body.continent_id);
+        if (body.continent_id !== null && typeof body.continent_id !== "number") {
+          return json({ error: "Qit'a ID raqam yoki null bo'lishi kerak." }, 400);
+        }
+        const continentId = body.continent_id;
         if (continentId !== null && (!Number.isSafeInteger(continentId) || continentId < 1)) {
           return json({ error: "Qit'a ID noto‘g‘ri." }, 400);
         }
@@ -653,7 +747,11 @@ export default {
           await env.DB.prepare("UPDATE planets SET map_x=NULL, map_y=NULL, updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(countryId).run();
           return json({ ok: true, country_id: countryId, map_x: null, map_y: null });
         }
-        const x = Number(body?.x), y = Number(body?.y);
+        if (!body || typeof body !== "object" || Array.isArray(body) ||
+            typeof body.x !== "number" || typeof body.y !== "number") {
+          return json({ error: "Xarita koordinatalari raqam bo‘lishi kerak." }, 400);
+        }
+        const x = body.x, y = body.y;
         if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || x > 2048 || y < 0 || y > 1024) {
           return json({ error: "Xarita koordinatalari noto‘g‘ri (x: 0–2048, y: 0–1024)." }, 400);
         }
@@ -680,10 +778,12 @@ export default {
           return json({ error: "Kino ID noto‘g‘ri." }, 400);
         }
         const body = await request.json();
-        if (!body || !Array.isArray(body.country_ids) || body.country_ids.length > 30) {
+        if (!body || typeof body !== "object" || Array.isArray(body) ||
+            !Array.isArray(body.country_ids) || body.country_ids.length > 30 ||
+            body.country_ids.some(id => typeof id !== "number")) {
           return json({ error: "country_ids ro‘yxati noto‘g‘ri (0–30 ta davlat)." }, 400);
         }
-        const countryIds = [...new Set(body.country_ids.map(Number))];
+        const countryIds = [...new Set(body.country_ids)];
         if (countryIds.some(id => !Number.isSafeInteger(id) || id < 1)) {
           return json({ error: "Davlat ID noto‘g‘ri." }, 400);
         }
@@ -749,7 +849,10 @@ export default {
           return json({ ok: true, pinned: false, movie_id: movieId });
         }
 
-        const planetId = Number(body.planet_id);
+        if (typeof body.planet_id !== "number") {
+          return json({ error: "Davlat ID raqam bo‘lishi kerak." }, 400);
+        }
+        const planetId = body.planet_id;
         if (!Number.isSafeInteger(planetId) || planetId < 1) {
           return json({ error: "Davlat ID noto‘g‘ri." }, 400);
         }
@@ -799,12 +902,12 @@ export default {
         }
         const point = body && body.position;
         if (!point || typeof point !== "object" || Array.isArray(point) ||
-            !Number.isFinite(Number(point.x)) ||
-            !Number.isFinite(Number(point.y)) ||
-            !Number.isFinite(Number(point.z))) {
+            typeof point.x !== "number" || !Number.isFinite(point.x) ||
+            typeof point.y !== "number" || !Number.isFinite(point.y) ||
+            typeof point.z !== "number" || !Number.isFinite(point.z)) {
           return json({ error: "Globus koordinatalari noto‘g‘ri." }, 400);
         }
-        const vector = { x: Number(point.x), y: Number(point.y), z: Number(point.z) };
+        const vector = { x: point.x, y: point.y, z: point.z };
         const length = Math.hypot(vector.x, vector.y, vector.z);
         if (length < 0.0001 || length > 1000) {
           return json({ error: "Globus koordinatalari ruxsat etilgan oraliqda emas." }, 400);
@@ -864,6 +967,11 @@ export default {
 
       if (match && request.method === "PUT") {
         const id = Number(match[1]);
+        if (!Number.isSafeInteger(id) || id < 1) {
+          return json({ error: "Kino ID noto‘g‘ri." }, 400);
+        }
+        const existing = await env.DB.prepare("SELECT id FROM movies WHERE id = ?").bind(id).first();
+        if (!existing) return json({ error: "Kino topilmadi." }, 404);
         const movie = cleanMovie(await request.json());
 
         await env.DB.prepare(
@@ -902,12 +1010,13 @@ export default {
       }
 
       if (match && request.method === "DELETE") {
-        await env.DB.prepare(
-          "DELETE FROM movies WHERE id = ?"
-        )
-          .bind(Number(match[1]))
-          .run();
-
+        const id = Number(match[1]);
+        if (!Number.isSafeInteger(id) || id < 1) {
+          return json({ error: "Kino ID noto‘g‘ri." }, 400);
+        }
+        const existing = await env.DB.prepare("SELECT id FROM movies WHERE id = ?").bind(id).first();
+        if (!existing) return json({ error: "Kino topilmadi." }, 404);
+        await env.DB.prepare("DELETE FROM movies WHERE id = ?").bind(id).run();
         return json({ ok: true });
       }
 
@@ -933,16 +1042,32 @@ export default {
       return json({ error: "Endpoint topilmadi." }, 404);
 
     } catch (error) {
+      if (error instanceof SyntaxError) {
+        return json({ error: "So‘rov JSON formati noto‘g‘ri." }, 400);
+      }
+
+      if (error instanceof Error && [
+        "So‘rov ma’lumoti noto‘g‘ri.",
+        "Kino nomi va bot buyrug‘i matn bo‘lishi kerak.",
+        "Kino nomi yoki bot buyrug‘i noto‘g‘ri.",
+        "Kino maydonlaridan biri ruxsat etilgan uzunlikdan oshdi.",
+        "Chiqarilgan yil noto‘g‘ri.",
+        "Saralash tartibi noto‘g‘ri.",
+        "Banner koordinatalari noto‘g‘ri.",
+        "Crop sozlamalari noto‘g‘ri.",
+        "Crop qiymatlari ruxsat etilgan oraliqda emas.",
+        "Faollik qiymati noto‘g‘ri.",
+        "Kino nomi va to‘g‘ri bot buyrug‘i shart."
+      ].includes(error.message)) {
+        return json({ error: error.message }, 400);
+      }
+
       if (
         String(error.message).includes("UNIQUE constraint failed")
       ) {
         return json({
           error: "Bu bot buyrug‘i allaqachon mavjud."
         }, 409);
-      }
-
-      if (error.message === "Kino nomi va to‘g‘ri bot buyrug‘i shart.") {
-        return json({ error: error.message }, 400);
       }
 
       console.error("Kino Shari admin API internal error:", error);
