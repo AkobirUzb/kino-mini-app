@@ -36,7 +36,6 @@ let pinchDistance = 0, targetZoom = 24.4, selectedMesh = null;
 const raycaster = new THREE.Raycaster();
 const pointerNdc = new THREE.Vector2();
 const movieMeshes = [];
-const categoryNames = ["Barchasi","Marvel","Action","Comedy","Other"];
 const colors = {Marvel:"#426ca6",Action:"#a34c3c",Comedy:"#9a7541",Other:"#4d7771"};
 const DEFAULT_ZOOM=24.4;
 const MIN_ZOOM=DEFAULT_ZOOM/2,MAX_ZOOM=500000;
@@ -774,7 +773,9 @@ function init3D(){
 function addMovieTiles(){
   movieMeshes.forEach(m=>{globe.remove(m);m.material.map?.dispose();m.material.dispose();m.geometry.dispose()});movieMeshes.length=0;
   const placements=buildMovieTerritoryPlacements(movies);
-  const visible=movies.filter(m=>(activeCategory==="Barchasi"||m.category===activeCategory)&&m.title.toLowerCase().includes(searchInput.value.trim().toLowerCase()));
+  const candidates=movies.filter(m=>activeCategory==="Barchasi"||getMovieTerritorySlugs(m).includes(activeCategory));
+  const query=searchInput.value.trim().toLowerCase();
+  const visible=candidates.filter(m=>!query||String(m.title||"").toLowerCase().includes(query));
   visible.forEach((movie,i)=>{
     const key=String(movie.id??movie.command??movie.title);
     const slugs=getMovieTerritorySlugs(movie),countrySlugs=slugs.length?slugs:[null];
@@ -1118,7 +1119,9 @@ profileButton.addEventListener("click",()=>{profilePanel.hidden=!profilePanel.hi
 function closeMovie(){detailBackdrop.classList.remove("open")}
 function renderCategories(){
   categoryList.innerHTML="";
-  categoryNames.forEach(name=>{const b=document.createElement("button");b.className="category"+(name===activeCategory?" active":"");b.textContent=name==="Barchasi"?"Barcha kinolar":name;b.addEventListener("click",()=>{activeCategory=name;renderCategories();addMovieTiles();closeMenu()});categoryList.appendChild(b)});
+  const states=battleworldCountries.filter(country=>country.is_active!==0&&country.planet_type!=="genre"&&country.continent_id!=null).sort((a,b)=>(Number(a.sort_order)||0)-(Number(b.sort_order)||0)||String(a.name).localeCompare(String(b.name)));
+  const entries=[{slug:"Barchasi",name:"Barcha kinolar"},...states.map(country=>({slug:country.slug,name:country.name}))];
+  entries.forEach(entry=>{const b=document.createElement("button");b.className="category"+(entry.slug===activeCategory?" active":"");b.textContent=entry.name;b.addEventListener("click",()=>{activeCategory=entry.slug;renderCategories();addMovieTiles();closeMenu()});categoryList.appendChild(b)});
 }
 function openMenu(){document.body.classList.add("menu-open");menuButton.setAttribute("aria-expanded","true")}
 function closeMenu(){document.body.classList.remove("menu-open");menuButton.setAttribute("aria-expanded","false")}
