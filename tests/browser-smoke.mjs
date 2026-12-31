@@ -121,6 +121,43 @@ try {
     };
   });
 
+  // Emulated mobile startup check; this is not a physical-device benchmark.
+  const mobilePage = await browser.newPage({ viewport: { width: 393, height: 873 }, deviceScaleFactor: 2.625 });
+  const mobileErrors = [];
+  mobilePage.on("pageerror", error => mobileErrors.push(error.message));
+  mobilePage.on("console", message => {
+    if (message.type() === "error") mobileErrors.push(message.text());
+  });
+  await mobilePage.route("https://telegram.org/js/telegram-web-app.js", route => route.fulfill({ status: 200, contentType: "text/javascript", body: "" }));
+  await mobilePage.route("https://kino-shari-admin-api.akobir-orolov2010.workers.dev/**", async route => {
+    const path = new URL(route.request().url()).pathname;
+    const payload = path === "/movies"
+      ? { movies: [{ id: 1, title: "Smoke Test Movie", command: "/smoke_test", category: "Marvel", country_ids: [] }] }
+      : path === "/planets"
+        ? { planets: [] }
+        : path === "/continents"
+          ? { continents: ["Disney", "Skydance", "Universal", "Sony", "Amazon", "Netflix", "Anime", "Other"].map((name, index) => ({ id: index + 1, name, slug: name.toLowerCase(), sort_order: index })) }
+          : { error: "Unexpected test endpoint" };
+    await route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*", "access-control-allow-methods": "GET, OPTIONS", "access-control-allow-headers": "*" }, body: JSON.stringify(payload) });
+  });
+  await mobilePage.goto("http://127.0.0.1:4173/", { waitUntil: "domcontentloaded" });
+  await mobilePage.waitForFunction(() => {
+    const canvas = document.querySelector("#stage canvas");
+    return !!canvas && canvas.width > 0 && canvas.height > 0;
+  }, null, { timeout: 30000 });
+  const mobileGraphics = await mobilePage.locator("#stage canvas").evaluate(canvas => ({
+    width: canvas.width,
+    height: canvas.height,
+    cssWidth: Math.round(canvas.getBoundingClientRect().width),
+    cssHeight: Math.round(canvas.getBoundingClientRect().height)
+  }));
+  if (mobileErrors.length || !mobileGraphics.width || !mobileGraphics.height) {
+    throw new Error(JSON.stringify({ mobileErrors, mobileGraphics }, null, 2));
+  }
+  console.log("PASS: emulated mobile startup and canvas sizing.");
+  console.log("MOBILE EMULATION (not physical device)", JSON.stringify(mobileGraphics));
+  await mobilePage.close();
+
   if (pageErrors.length || consoleErrors.length) {
     throw new Error(JSON.stringify({ pageErrors, consoleErrors }, null, 2));
   }
