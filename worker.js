@@ -283,7 +283,7 @@ async function telegramUser(request, env) {
 const TELEGRAM_OIDC_ISSUER = "https://oauth.telegram.org";
 const TELEGRAM_OIDC_JWKS = TELEGRAM_OIDC_ISSUER + "/.well-known/jwks.json";
 const TELEGRAM_OIDC_REDIRECT_URI = "https://kino-shari-admin-api.akobir-orolov2010.workers.dev/auth/telegram/callback";
-const BATTLEWORLD_SITE_ORIGIN = "https://akobiruzb.github.io";
+const BATTLEWORLD_SITE_ORIGIN = "https://akobiruzb.github.io/kino-mini-app";
 function base64UrlEncode(bytes) {
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
