@@ -149,7 +149,7 @@ signedIdToken = signingInput + "." + b64url(new Uint8Array(signature));
 const callback = await request("/auth/telegram/callback?code=one-time-code&state=" + encodeURIComponent(state));
 assert.equal(callback.status, 302);
 const callbackLocation = callback.headers.get("Location");
-assert.ok(callbackLocation.startsWith("https://akobiruzb.github.io/#telegram_login="));
+assert.ok(callbackLocation.startsWith("https://akobiruzb.github.io/kino-mini-app/#telegram_login="));
 const sessionToken = new URL(callbackLocation).hash.slice("#telegram_login=".length);
 assert.match(sessionToken, /^[A-Za-z0-9_-]{32,128}$/);
 assert.equal(states.size, 0, "OIDC state is single-use");
